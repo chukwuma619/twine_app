@@ -228,14 +228,20 @@ class ReleaseDue {
 }
 
 class Disputed {
-  const Disputed({this.solver});
+  const Disputed({this.solver, this.namesSolver = false});
 
   final String? solver;
+
+  /// True when the reply included `solver`, including `null` for nobody assigned.
+  final bool namesSolver;
 
   static Disputed tryParse(Object? payload) {
     final map = _map(payload);
     if (map == null) return const Disputed();
-    return Disputed(solver: _text(map, 'solver'));
+    return Disputed(
+      solver: _text(map, 'solver'),
+      namesSolver: map.containsKey('solver'),
+    );
   }
 }
 
@@ -258,6 +264,8 @@ class TradeSnapshot {
     this.releaseBy,
     this.outcome,
     this.paymentMethod = '',
+    this.solver,
+    this.namesSolver = false,
   });
 
   final String tradeId;
@@ -277,6 +285,10 @@ class TradeSnapshot {
   final DateTime? releaseBy;
   final String? outcome;
   final String paymentMethod;
+  final String? solver;
+
+  /// True when the snapshot included `solver`, including `null`.
+  final bool namesSolver;
 
   static TradeSnapshot? tryParse(Object? value) {
     final map = _map(value);
@@ -317,6 +329,8 @@ class TradeSnapshot {
       releaseBy: unixSeconds(map['release_by']),
       outcome: _text(map, 'outcome'),
       paymentMethod: _text(map, 'payment_method') ?? '',
+      solver: _text(map, 'solver'),
+      namesSolver: map.containsKey('solver'),
     );
   }
 }

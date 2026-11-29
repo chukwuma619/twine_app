@@ -228,7 +228,13 @@ class TwineBook {
 
   void _disputed(TwineEnvelope envelope, DateTime at) {
     final disputed = Disputed.tryParse(envelope.payload);
-    _move(envelope, at, TradePhase.disputed, solver: disputed.solver);
+    _move(
+      envelope,
+      at,
+      TradePhase.disputed,
+      solver: disputed.solver,
+      replaceSolver: disputed.namesSolver,
+    );
   }
 
   void _trades(TwineEnvelope envelope, DateTime at) {
@@ -274,7 +280,7 @@ class TwineBook {
         holdEndsAt: snapshot.holdEndsAt ?? base.holdEndsAt,
         payBy: snapshot.payBy ?? base.payBy,
         releaseBy: snapshot.releaseBy ?? base.releaseBy,
-        solver: base.solver,
+        solver: snapshot.namesSolver ? snapshot.solver : base.solver,
         solverWindowSecs: base.solverWindowSecs,
         record: snapshot.outcome ?? base.record,
         paymentMethod: snapshot.paymentMethod.isEmpty
@@ -315,6 +321,12 @@ class TwineBook {
     notice = null;
   }
 
+  void replaceNotice(String tradeId, String? notice) {
+    final current = trade(tradeId);
+    if (current == null || current.notice == notice) return;
+    _putTrade(current.copyWith(notice: notice, keepNotice: false));
+  }
+
   /// Drops a refusal after the screen has shown it, so it does not stay in the chat.
   void clearRefusal(String tradeId) {
     notice = null;
@@ -351,6 +363,7 @@ class TwineBook {
     WaitingFiat? fiat,
     String? payoutFailure,
     String? solver,
+    bool replaceSolver = false,
     String? notice,
     DateTime? releaseBy,
     int? solverWindowSecs,
@@ -411,7 +424,7 @@ class TwineBook {
         releaseBy: releaseBy ?? fiat?.releaseBy ?? base.releaseBy,
         solverWindowSecs: solverWindowSecs ?? base.solverWindowSecs,
         invoiceBy: need?.submitBy ?? base.invoiceBy,
-        solver: solver ?? base.solver,
+        solver: replaceSolver ? solver : (solver ?? base.solver),
         record: base.record,
         paymentMethod: (fiat?.paymentMethod.isNotEmpty ?? false)
             ? fiat!.paymentMethod

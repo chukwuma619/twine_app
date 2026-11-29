@@ -2018,7 +2018,7 @@ String _solverWindowLabel(int? secs) {
 
 String _disputeConfirmBody({required TradeSide? side, required String hours}) {
   final seal =
-      'This lets the solver read this trade\'s chat. The messages stay sealed, and only the solver can open them.';
+      'A solver takes the dispute, then this app seals the chat to that solver. The daemon cannot read it.';
   final timing =
       'The solver decides within $hours. If that decision lands after the hold can no longer be paid, the CKB returns to the seller. A receipt means the seller still owes the fiat.';
   switch (side) {
@@ -2032,10 +2032,10 @@ String _disputeConfirmBody({required TradeSide? side, required String hours}) {
 
 String _disputeLine(TwineTrade trade) {
   final solver = trade.solver?.trim();
-  final who = solver == null || solver.isEmpty
-      ? 'The solver'
-      : 'The solver ($solver)';
-  return '$who can read this chat. The daemon cannot.';
+  if (solver == null || solver.isEmpty) {
+    return 'Waiting for a solver to take this dispute. The chat is sealed once they do.';
+  }
+  return 'This chat is sealed to the solver. The daemon cannot read it.';
 }
 
 Future<bool> _confirm(BuildContext context, String title, String body) async {

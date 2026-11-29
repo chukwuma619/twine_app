@@ -20,6 +20,8 @@ import '../nostr/request.dart';
 import '../nostr/twine_nostr.dart';
 import '../store/book_store.dart';
 
+const _sealFailure = "This trade's chat could not be sealed for the solver.";
+
 class TwineMarket extends ChangeNotifier {
   TwineMarket({
     required this.nostr,
@@ -35,8 +37,11 @@ class TwineMarket extends ChangeNotifier {
   final String daemonPubkey;
   TwineBook book;
 
-  String? solverPubkey;
+  bool? hubHasSolver;
   CkbRates? ckbRates;
+
+  final Map<String, String> _sealedFor = {};
+  final Set<String> _sealing = {};
 
   bool ready = false;
   bool sending = false;
@@ -227,40 +232,9 @@ class TwineMarket extends ChangeNotifier {
   }
 
   Future<String?> dispute(String tradeId, {String? invoice}) async {
-    final solver = TwineKeys.parsePublicKey(solverPubkey ?? '');
-    if (solver == null) {
-      return 'The solver key is not on this device yet.';
-    }
-    final secret = nostr.account?.privateKey;
-    if (secret == null || secret.isEmpty) {
-      return 'The account key is not on this device.';
-    }
-    final trade = book.trade(tradeId);
-    final peer = trade == null
-        ? null
-        : TwineKeys.parsePublicKey(counterparty(trade, accountPubkey) ?? '');
-    if (peer == null) {
-      return 'The other person is not on this trade yet.';
-    }
-    final List<String> evidence;
-    try {
-      evidence = [
-        sealTradeChatKey(
-          secretKey: secret,
-          peerPubkey: peer,
-          solverPubkey: solver,
-          tradeId: tradeId,
-        ),
-      ];
-    } on Nip44Exception catch (error) {
-      return "This trade's chat could not be sealed for the solver. ${error.message}";
-    }
+    if (hubHasSolver == false) return 'This desk has no solver.';
     final error = await _send(
-      disputeRequest(
-        tradeId: tradeId,
-        invoice: invoice,
-        solverEvidence: evidence,
-      ),
+      disputeRequest(tradeId: tradeId, invoice: invoice),
     );
     if (error != null) return error;
     await _persist();
@@ -310,8 +284,14 @@ class TwineMarket extends ChangeNotifier {
     if (generation != _generation) return;
     ready = true;
     _watchChat();
-    unawaited(refreshTrades());
+    unawaited(_catchUp(generation));
     if (!_stopped) notifyListeners();
+  }
+
+  Future<void> _catchUp(int generation) async {
+    await refreshTrades();
+    if (_stopped || generation != _generation) return;
+    await _sealOpenDisputes();
   }
 
   /// Asks the daemon for this account's trades. Returns false when the ask
@@ -329,6 +309,12 @@ class TwineMarket extends ChangeNotifier {
   void _onReply(DaemonReplyEvent event) {
     lastRelayAt = DateTime.now();
     book.applyReply(event.envelope, event.createdAt);
+    if (event.envelope.action == replyDisputed) {
+      unawaited(_sealAssigned(event.envelope.tradeId));
+    }
+    if (event.envelope.action == replyTrades) {
+      unawaited(_sealOpenDisputes());
+    }
     if (event.envelope.action == replyCantDo) {
       if (awaitingPost) pending.clear();
       awaitingPost = false;
@@ -379,6 +365,84 @@ class TwineMarket extends ChangeNotifier {
       authors: authors.toList(),
       tradeIds: trades,
     );
+  }
+
+  Future<void> _sealOpenDisputes() async {
+    final ids = [
+      for (final trade in book.trades)
+        if (trade.phase == TradePhase.disputed) trade.id,
+    ];
+    for (final id in ids) {
+      if (_stopped) return;
+      await _sealAssigned(id);
+    }
+  }
+
+  Future<void> _sealAssigned(String? tradeId) async {
+    if (tradeId == null || tradeId.isEmpty || _stopped) return;
+    final trade = book.trade(tradeId);
+    final named = trade?.solver?.trim();
+    if (trade == null || named == null || named.isEmpty) {
+      _sealedFor.remove(tradeId);
+      return;
+    }
+    if (counterparty(trade, accountPubkey) == null) return;
+    if (_sealedFor[tradeId] == named || _sealing.contains(tradeId)) return;
+    _sealing.add(tradeId);
+    try {
+      final error = await _sendSeal(tradeId, named);
+      if (_stopped) return;
+      if (error == null) {
+        _sealedFor[tradeId] = named;
+        if (book.trade(tradeId)?.notice == _sealFailure) {
+          book.replaceNotice(tradeId, null);
+          notifyListeners();
+          await _persist();
+        }
+        return;
+      }
+      if (error == 'The book is still opening.' ||
+          error == 'Wait for the current request to finish.') {
+        unawaited(
+          Future<void>.delayed(
+            const Duration(milliseconds: 200),
+            () => _sealAssigned(tradeId),
+          ),
+        );
+        return;
+      }
+      book.replaceNotice(tradeId, _sealFailure);
+      notifyListeners();
+      await _persist();
+    } finally {
+      _sealing.remove(tradeId);
+    }
+  }
+
+  Future<String?> _sendSeal(String tradeId, String solverPubkey) async {
+    final solver = TwineKeys.parsePublicKey(solverPubkey);
+    if (solver == null) return 'The solver key could not be read.';
+    final secret = nostr.account?.privateKey;
+    if (secret == null || secret.isEmpty) {
+      return 'The account key is not on this device.';
+    }
+    final trade = book.trade(tradeId);
+    final peer = trade == null
+        ? null
+        : TwineKeys.parsePublicKey(counterparty(trade, accountPubkey) ?? '');
+    if (peer == null) return 'The other person is not on this trade yet.';
+    final String evidence;
+    try {
+      evidence = sealTradeChatKey(
+        secretKey: secret,
+        peerPubkey: peer,
+        solverPubkey: solver,
+        tradeId: tradeId,
+      );
+    } on Nip44Exception catch (error) {
+      return "This trade's chat could not be sealed for the solver. ${error.message}";
+    }
+    return _send(disputeRequest(tradeId: tradeId, solverEvidence: [evidence]));
   }
 
   Future<String?> _sendChat(ChatBody body) async {

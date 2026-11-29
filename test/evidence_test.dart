@@ -47,37 +47,29 @@ void main() {
     expect(blob.contains('paid'), isFalse);
     expect(blob.contains(sender.privateKey), isFalse);
 
-    final opened = openSealedTradeChat(
-      solverSecret: solver.privateKey,
-      partyPubkey: sender.publicKey,
-      payload: blob,
-      tradeId: 'trade-1',
+    final plain = jsonDecode(
+      nip44Decrypt(
+        secretKey: solver.privateKey,
+        publicKey: sender.publicKey,
+        payload: blob,
+      ),
     );
+    expect(plain['trade_id'], 'trade-1');
     expect(
-      opened.chatKeyHex,
+      plain['chat_key'],
       tradeChatKeyHex(sender.privateKey, counterparty.publicKey, 'trade-1'),
     );
     expect(
-      () => openSealedTradeChat(
-        solverSecret: solver.privateKey,
-        partyPubkey: sender.publicKey,
+      () => nip44Decrypt(
+        secretKey: counterparty.privateKey,
+        publicKey: sender.publicKey,
         payload: blob,
-        tradeId: 'trade-2',
-      ),
-      throwsA(isA<Nip44Exception>()),
-    );
-    expect(
-      () => openSealedTradeChat(
-        solverSecret: counterparty.privateKey,
-        partyPubkey: sender.publicKey,
-        payload: blob,
-        tradeId: 'trade-1',
       ),
       throwsA(isA<Nip44Exception>()),
     );
 
     final message = nip44EncryptWithConversationKey(
-      conversationKeyHex: opened.chatKeyHex,
+      conversationKeyHex: plain['chat_key'] as String,
       plaintext: jsonEncode({
         'v': 1,
         'trade_id': 'trade-1',
@@ -86,7 +78,10 @@ void main() {
       }),
     );
     final read = jsonDecode(
-      readTradeMessage(chatKeyHex: opened.chatKeyHex, payload: message),
+      readTradeMessage(
+        chatKeyHex: plain['chat_key'] as String,
+        payload: message,
+      ),
     );
     expect(read['text'], 'paid');
     expect(
