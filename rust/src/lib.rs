@@ -1,4 +1,5 @@
 pub mod api;
+mod chat_key;
 mod events;
 mod frb_generated;
 mod keys;

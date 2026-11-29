@@ -25,6 +25,9 @@ class TwineTrade {
     this.solver,
     this.solverWindowSecs,
     this.record,
+    this.paymentDetails,
+    this.lockShannons,
+    this.routingBudgetShannons,
   });
 
   final String id;
@@ -57,8 +60,17 @@ class TwineTrade {
   /// Solver decision time published with fiat-sent, in seconds.
   final int? solverWindowSecs;
 
-  /// Public outcome: `fiat-owed`, `buyer-unpaid`, or `unresolved`.
+  /// Public outcome: `settled`, `fiat-owed`, `buyer-unpaid`, or `unresolved`.
   final String? record;
+
+  /// Account from the post. Fixed for this trade.
+  final String? paymentDetails;
+
+  /// Shannons the hold invoice locks, including the routing budget.
+  final String? lockShannons;
+
+  /// Shannons inside the lock that cover Fiber routing.
+  final String? routingBudgetShannons;
 
   TwineTrade copyWith({
     String? orderId,
@@ -86,6 +98,9 @@ class TwineTrade {
     int? solverWindowSecs,
     String? record,
     bool keepRecord = true,
+    String? paymentDetails,
+    String? lockShannons,
+    String? routingBudgetShannons,
     bool keepClocks = true,
   }) {
     return TwineTrade(
@@ -115,6 +130,9 @@ class TwineTrade {
       solver: solver ?? this.solver,
       solverWindowSecs: solverWindowSecs ?? this.solverWindowSecs,
       record: keepRecord ? (record ?? this.record) : record,
+      paymentDetails: paymentDetails ?? this.paymentDetails,
+      lockShannons: lockShannons ?? this.lockShannons,
+      routingBudgetShannons: routingBudgetShannons ?? this.routingBudgetShannons,
     );
   }
 
@@ -142,6 +160,9 @@ class TwineTrade {
       'solver': solver,
       'solver_window_secs': solverWindowSecs,
       'record': record,
+      'payment_details': paymentDetails,
+      'lock_shannons': lockShannons,
+      'routing_budget_shannons': routingBudgetShannons,
     };
   }
 
@@ -176,6 +197,9 @@ class TwineTrade {
       solver: _optional(map, 'solver'),
       solverWindowSecs: _whole(map['solver_window_secs']),
       record: _optional(map, 'record'),
+      paymentDetails: _optional(map, 'payment_details'),
+      lockShannons: _optional(map, 'lock_shannons'),
+      routingBudgetShannons: _optional(map, 'routing_budget_shannons'),
     );
   }
 }

@@ -2,7 +2,8 @@ use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use anyhow::{bail, Context, Result};
-use nostr::nips::nip44::{self, Version};
+use nostr::nips::nip44;
+use nostr::nips::nip59::{GiftWrapBuilder, UnwrappedGift};
 use nostr_sdk::prelude::*;
 use tokio::sync::{broadcast, Mutex};
 use tracing::{info, warn};
@@ -144,10 +145,9 @@ pub async fn send_action(envelope_json: String) -> Result<()> {
     let pool = pool()?;
     let keys = pool.keys.lock().await.clone();
     let daemon = *pool.daemon.lock().await;
-    let ciphertext = nip44::encrypt(keys.secret_key(), &daemon, envelope_json, Version::V2)?;
-    let event = EventBuilder::new(Kind::from(KIND_ACTION), ciphertext)
-        .tag(Tag::public_key(daemon))
-        .finalize(&keys)?;
+    let rumor = EventBuilder::new(Kind::from(KIND_ACTION), envelope_json)
+        .finalize_unsigned(keys.public_key());
+    let event = GiftWrapBuilder::new(daemon, rumor).finalize(&keys)?;
     if let Err(error) = outbox::publish_first_ok(&pool.client, &event).await {
         warn!(%error, "action queued until a relay accepts it");
         pool.outbox.enqueue(event).await;
@@ -165,7 +165,7 @@ pub async fn send_chat(peer_hex: String, body_json: String) -> Result<ChatDto> {
         .and_then(|value| value.as_str())
         .context("chat body missing trade_id")?
         .to_string();
-    let ciphertext = nip44::encrypt(keys.secret_key(), &peer, &body_json, Version::V2)?;
+    let ciphertext = crate::chat_key::encrypt_message(&keys, &peer, &trade_id, &body_json)?;
     let event = EventBuilder::new(Kind::from(KIND_CHAT), ciphertext)
         .tag(Tag::public_key(peer))
         .tag(Tag::hashtag(trade_id))
@@ -265,10 +265,7 @@ impl Pool {
             .replace(
                 &self.client,
                 SubscriptionId::new(SUB_ACTIONS),
-                Filter::new()
-                    .kind(Kind::from(KIND_ACTION))
-                    .author(daemon)
-                    .pubkey(account),
+                Filter::new().kind(Kind::GiftWrap).pubkey(account),
             )
             .await?;
         self.live
@@ -355,8 +352,8 @@ impl Pool {
 
     async fn handle_event(&self, event: Event) {
         let kind = event.kind.as_u16();
-        if kind == KIND_ACTION {
-            self.handle_action(event).await;
+        if event.kind == Kind::GiftWrap {
+            self.handle_gift(event).await;
         } else if kind == KIND_ORDER {
             self.handle_order(event).await;
         } else if kind == KIND_FIBER_NODE {
@@ -370,23 +367,21 @@ impl Pool {
         }
     }
 
-    async fn handle_action(&self, event: Event) {
+    async fn handle_gift(&self, event: Event) {
         let keys = self.keys.lock().await.clone();
         let daemon = *self.daemon.lock().await;
-        if event.pubkey != daemon {
-            return;
-        }
         if event.verify().is_err() {
             return;
         }
-        let Ok(plaintext) =
-            nip44::decrypt(keys.secret_key(), &event.pubkey, event.content.as_str())
-        else {
+        let Ok(gift) = UnwrappedGift::from_gift_wrap(&keys, &event) else {
             return;
         };
+        if gift.sender != daemon || gift.rumor.kind != Kind::from(KIND_ACTION) {
+            return;
+        }
         let _ = self.replies.send(ReplyDto {
-            envelope_json: plaintext,
-            created_at_secs: timestamp_secs(&event),
+            envelope_json: gift.rumor.content,
+            created_at_secs: gift.rumor.created_at.as_secs() as i64,
         });
     }
 
@@ -488,9 +483,13 @@ impl Pool {
         if event.verify().is_err() {
             return;
         }
-        let Ok(plaintext) =
-            nip44::decrypt(keys.secret_key(), &event.pubkey, event.content.as_str())
-        else {
+        let trade_ids: Vec<String> = event.tags.hashtags().map(str::to_string).collect();
+        let Ok(plaintext) = crate::chat_key::decrypt_message(
+            &keys,
+            &event.pubkey,
+            &trade_ids,
+            event.content.as_str(),
+        ) else {
             return;
         };
         let _ = self.chats.send(ChatDto {

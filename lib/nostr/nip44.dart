@@ -30,9 +30,52 @@ String nip44ConversationKeyHex(String secretKey, String publicKey) {
   return _hex.encode(conversationKey(secretKey, publicKey));
 }
 
+const _tradeChatInfoPrefix = 'twine:chat:v1:';
+
+/// HKDF of the NIP-44 conversation key and [tradeId]. Opens only that trade.
+String tradeChatKeyHex(String secretKey, String publicKey, String tradeId) {
+  return _hex.encode(_tradeChatKey(secretKey, publicKey, tradeId));
+}
+
+Uint8List _tradeChatKey(String secretKey, String publicKey, String tradeId) {
+  if (tradeId.isEmpty ||
+      tradeId.length > 128 ||
+      tradeId.contains(RegExp(r'\s'))) {
+    throw Nip44Exception('trade id is invalid');
+  }
+  final pair = conversationKey(secretKey, publicKey);
+  final prk = _hmac(Uint8List(32), pair);
+  final info = utf8.encode('$_tradeChatInfoPrefix$tradeId');
+  return _hmac(prk, [...info, 1]);
+}
+
 String nip44Encrypt({
   required String secretKey,
   required String publicKey,
+  required String plaintext,
+  List<int>? nonce,
+}) {
+  return _encrypt(
+    conversation: conversationKey(secretKey, publicKey),
+    plaintext: plaintext,
+    nonce: nonce,
+  );
+}
+
+String nip44EncryptWithConversationKey({
+  required String conversationKeyHex,
+  required String plaintext,
+  List<int>? nonce,
+}) {
+  return _encrypt(
+    conversation: _hex.decode(_hexKey(conversationKeyHex)),
+    plaintext: plaintext,
+    nonce: nonce,
+  );
+}
+
+String _encrypt({
+  required Uint8List conversation,
   required String plaintext,
   List<int>? nonce,
 }) {
@@ -47,10 +90,7 @@ String nip44Encrypt({
     throw Nip44Exception('nonce must be 32 bytes');
   }
 
-  final keys = _messageKeys(
-    conversationKey(secretKey, publicKey),
-    messageNonce,
-  );
+  final keys = _messageKeys(conversation, messageNonce);
   final padded = _pad(message);
   final cipher = ChaCha7539Engine()
     ..init(

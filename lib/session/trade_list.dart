@@ -153,7 +153,8 @@ class _TradeListState extends State<TradeList> {
                     itemBuilder: (context, index) {
                       final row = shown[index];
                       final hasPaymentDetails =
-                          market.book.paymentDetails(row.trade.id) != null;
+                          (row.trade.paymentDetails?.trim().isNotEmpty ??
+                          false);
                       return _TradeTile(
                         row: row,
                         now: now,
@@ -585,7 +586,7 @@ bool _yourMove(
   required bool hasPaymentDetails,
 }) {
   if (trade.phase == TradePhase.waitingFiat) {
-    if (side == TradeSide.seller) return !hasPaymentDetails;
+    if (side == TradeSide.seller) return false;
     if (side == TradeSide.buyer) return hasPaymentDetails;
     return false;
   }

@@ -58,13 +58,6 @@ class TwineBook {
     return lines;
   }
 
-  TradeNote? paymentDetails(String tradeId) {
-    for (final item in thread(tradeId).reversed) {
-      if (item.kind == TradeNoteKind.paymentDetails) return item;
-    }
-    return null;
-  }
-
   TradeNote? paymentProof(String tradeId) {
     for (final item in thread(tradeId).reversed) {
       if (item.kind == TradeNoteKind.paymentProof) return item;
@@ -284,6 +277,11 @@ class TwineBook {
         solver: base.solver,
         solverWindowSecs: base.solverWindowSecs,
         record: snapshot.outcome ?? base.record,
+        paymentDetails: snapshot.paymentDetails.isEmpty
+            ? base.paymentDetails
+            : snapshot.paymentDetails,
+        lockShannons: base.lockShannons,
+        routingBudgetShannons: base.routingBudgetShannons,
       ),
     );
     _rememberStatus(snapshot.tradeId, moving ? snapshot.phase : base.phase, at);
@@ -415,6 +413,12 @@ class TwineBook {
         invoiceBy: need?.submitBy ?? base.invoiceBy,
         solver: solver ?? base.solver,
         record: base.record,
+        paymentDetails: (fiat?.paymentDetails.isNotEmpty ?? false)
+            ? fiat!.paymentDetails
+            : base.paymentDetails,
+        lockShannons: pay?.lockShannons ?? base.lockShannons,
+        routingBudgetShannons:
+            pay?.routingBudgetShannons ?? base.routingBudgetShannons,
       ),
     );
     if (!moving) return;

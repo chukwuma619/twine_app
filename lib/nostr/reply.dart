@@ -77,6 +77,8 @@ class PayInvoice {
     this.buyerNostr,
     this.lockBy,
     this.holdEndsAt,
+    this.lockShannons,
+    this.routingBudgetShannons,
   });
 
   final String invoice;
@@ -86,6 +88,8 @@ class PayInvoice {
   final String? buyerNostr;
   final DateTime? lockBy;
   final DateTime? holdEndsAt;
+  final String? lockShannons;
+  final String? routingBudgetShannons;
 
   static PayInvoice? tryParse(Object? payload) {
     final map = _map(payload);
@@ -103,6 +107,8 @@ class PayInvoice {
       buyerNostr: parties?.$2,
       lockBy: unixSeconds(map['lock_by']),
       holdEndsAt: unixSeconds(map['hold_ends_at']),
+      lockShannons: _text(map, 'lock_shannons'),
+      routingBudgetShannons: _text(map, 'routing_budget_shannons'),
     );
   }
 }
@@ -154,6 +160,7 @@ class WaitingFiat {
     this.buyerNostr,
     this.payBy,
     this.releaseBy,
+    this.paymentDetails = '',
   });
 
   final String fiatAmount;
@@ -163,6 +170,7 @@ class WaitingFiat {
   final String? buyerNostr;
   final DateTime? payBy;
   final DateTime? releaseBy;
+  final String paymentDetails;
 
   static WaitingFiat? tryParse(Object? payload) {
     final map = _map(payload);
@@ -182,6 +190,7 @@ class WaitingFiat {
       buyerNostr: parties?.$2,
       payBy: unixSeconds(map['pay_by']),
       releaseBy: unixSeconds(map['release_by']),
+      paymentDetails: _text(map, 'payment_details') ?? '',
     );
   }
 }
@@ -248,6 +257,7 @@ class TradeSnapshot {
     this.payBy,
     this.releaseBy,
     this.outcome,
+    this.paymentDetails = '',
   });
 
   final String tradeId;
@@ -266,6 +276,7 @@ class TradeSnapshot {
   final DateTime? payBy;
   final DateTime? releaseBy;
   final String? outcome;
+  final String paymentDetails;
 
   static TradeSnapshot? tryParse(Object? value) {
     final map = _map(value);
@@ -305,6 +316,7 @@ class TradeSnapshot {
       payBy: unixSeconds(map['pay_by']),
       releaseBy: unixSeconds(map['release_by']),
       outcome: _text(map, 'outcome'),
+      paymentDetails: _text(map, 'payment_details') ?? '',
     );
   }
 }

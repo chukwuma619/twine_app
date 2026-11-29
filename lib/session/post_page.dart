@@ -94,6 +94,7 @@ class _PostPageState extends State<PostPage> {
   late final TextEditingController _price;
   late final TextEditingController _min;
   late final TextEditingController _max;
+  late final TextEditingController _details;
   late String _currency;
   bool _busy = false;
   String? _error;
@@ -105,6 +106,7 @@ class _PostPageState extends State<PostPage> {
     _price = TextEditingController()..addListener(_onChanged);
     _min = TextEditingController()..addListener(_onChanged);
     _max = TextEditingController()..addListener(_onChanged);
+    _details = TextEditingController()..addListener(_onChanged);
     _currency = 'NGN';
   }
 
@@ -127,6 +129,9 @@ class _PostPageState extends State<PostPage> {
       ..removeListener(_onChanged)
       ..dispose();
     _max
+      ..removeListener(_onChanged)
+      ..dispose();
+    _details
       ..removeListener(_onChanged)
       ..dispose();
     super.dispose();
@@ -302,6 +307,20 @@ class _PostPageState extends State<PostPage> {
                             ),
                           ],
                         ),
+                        const SizedBox(height: TwineTokens.sm),
+                        TextField(
+                          controller: _details,
+                          enabled: !_busy,
+                          minLines: 2,
+                          maxLines: 4,
+                          textCapitalization: TextCapitalization.sentences,
+                          decoration: TwineTokens.field(
+                            theme,
+                            label: 'Payment details',
+                            helper:
+                                'The account the buyer pays. It stays fixed for every trade on this post.',
+                          ),
+                        ),
                         const SizedBox(height: TwineTokens.xs),
                         Text(
                           minFloor == null
@@ -397,6 +416,7 @@ class _PostPageState extends State<PostPage> {
       pricePerCkb: _price.text,
       min: _min.text,
       max: _max.text,
+      paymentDetails: _details.text,
     );
     final invalid = draft.validate();
     if (invalid != null) {

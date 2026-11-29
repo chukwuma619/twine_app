@@ -6,7 +6,7 @@
 use std::collections::HashMap;
 use std::time::Duration;
 
-use anyhow::{Result, anyhow};
+use anyhow::{anyhow, Result};
 use nostr_sdk::prelude::{Client, Filter, RelayStatus, SubscriptionId};
 
 const REPAIR_TIMEOUT: Duration = Duration::from_secs(10);

@@ -1,118 +1,99 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:twine_app/market/chat.dart';
 import 'package:twine_app/nostr/evidence.dart';
 import 'package:twine_app/nostr/keys.dart';
 import 'package:twine_app/nostr/nip44.dart';
 
 void main() {
-  test('a dispute seals this trade and not the conversation key', () {
-    final sender = TwineKeys.generate();
-    final solver = TwineKeys.generate();
-    final peer = TwineKeys.generate();
-    final at = DateTime.utc(2026, 11, 8, 12);
-    final blobs = sealTradeEvidence(
-      secretKey: sender.privateKey,
-      solverPubkey: solver.publicKey,
-      tradeId: 'trade-1',
-      notes: [
-        TradeNote(
-          id: 'status-1',
-          tradeId: 'trade-1',
-          at: at,
-          kind: TradeNoteKind.status,
-          text: 'local only',
-        ),
-        TradeNote(
-          id: 'note-1',
-          tradeId: 'trade-1',
-          at: at,
-          kind: TradeNoteKind.text,
-          author: sender.publicKey,
-          text: 'paid',
-        ),
-        TradeNote(
-          id: 'proof-1',
-          tradeId: 'trade-1',
-          at: at.add(const Duration(minutes: 1)),
-          kind: TradeNoteKind.paymentProof,
-          author: sender.publicKey,
-          image: 'aW1hZ2U=',
-        ),
-      ],
+  const secret =
+      'fffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364139';
+  const peer =
+      '0000000000000000000000000000000000000000000000000000000000000002';
+  const tradeKey =
+      '7936d15b70c381f762a7391fa6792682c09158e6ce05de1c3eee5f1d5f810fbc';
+  const rustPayload =
+      'AgcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHtq4gCRO4LKZE+JfGwd/0diW4X4rEVgX/tWF0GSqamrt0RsMLCYs6ndpGxWfZTwKDTTgxZ95lJlxl4LtiMtAL+Bdw';
+
+  test('the trade key matches the rust derivation and opens its messages', () {
+    expect(tradeChatKeyHex(secret, peer, 'trade-1'), tradeKey);
+    expect(tradeChatKeyHex(secret, peer, 'trade-2'), isNot(tradeKey));
+    expect(
+      () => tradeChatKeyHex(secret, peer, ''),
+      throwsA(isA<Nip44Exception>()),
     );
-    expect(blobs, hasLength(1));
-    final conversation = nip44ConversationKeyHex(
-      sender.privateKey,
-      peer.publicKey,
+    expect(
+      readTradeMessage(chatKeyHex: tradeKey, payload: rustPayload),
+      'paid',
     );
-    expect(blobs.single.contains(conversation), isFalse);
-    final opened = nip44Decrypt(
-      secretKey: solver.privateKey,
-      publicKey: sender.publicKey,
-      payload: blobs.single,
+    final pair = nip44ConversationKeyHex(secret, peer);
+    expect(pair, isNot(tradeKey));
+    expect(
+      () => readTradeMessage(chatKeyHex: pair, payload: rustPayload),
+      throwsA(isA<Nip44Exception>()),
     );
-    final decoded = jsonDecode(opened) as Map<String, Object?>;
-    expect(decoded['trade_id'], 'trade-1');
-    final notes = decoded['notes'] as List<Object?>;
-    expect(notes, hasLength(2));
-    expect((notes[0] as Map)['text'], 'paid');
-    expect((notes[1] as Map)['image'], 'aW1hZ2U=');
-    expect(opened.contains('local only'), isFalse);
   });
 
-  test('a long thread is split and a huge message is refused', () {
+  test('a dispute seals this trade key and not the transcript', () {
     final sender = TwineKeys.generate();
     final solver = TwineKeys.generate();
-    final at = DateTime.utc(2026, 11, 8);
-    final blobs = sealTradeEvidence(
+    final counterparty = TwineKeys.generate();
+    final blob = sealTradeChatKey(
       secretKey: sender.privateKey,
+      peerPubkey: counterparty.publicKey,
       solverPubkey: solver.publicKey,
       tradeId: 'trade-1',
-      notes: [
-        for (var i = 0; i < 3; i++)
-          TradeNote(
-            id: 'note-$i',
-            tradeId: 'trade-1',
-            at: at.add(Duration(minutes: i)),
-            kind: TradeNoteKind.text,
-            text: 'a' * 30000,
-          ),
-      ],
     );
-    expect(blobs.length, greaterThan(1));
-    final opened = [
-      for (final blob in blobs)
-        jsonDecode(
-              nip44Decrypt(
-                secretKey: solver.privateKey,
-                publicKey: sender.publicKey,
-                payload: blob,
-              ),
-            )
-            as Map<String, Object?>,
-    ];
-    final count = opened.fold<int>(
-      0,
-      (sum, item) => sum + (item['notes'] as List).length,
-    );
-    expect(count, 3);
+    expect(blob.contains('paid'), isFalse);
+    expect(blob.contains(sender.privateKey), isFalse);
 
+    final opened = openSealedTradeChat(
+      solverSecret: solver.privateKey,
+      partyPubkey: sender.publicKey,
+      payload: blob,
+      tradeId: 'trade-1',
+    );
     expect(
-      () => sealTradeEvidence(
-        secretKey: sender.privateKey,
-        solverPubkey: solver.publicKey,
+      opened.chatKeyHex,
+      tradeChatKeyHex(sender.privateKey, counterparty.publicKey, 'trade-1'),
+    );
+    expect(
+      () => openSealedTradeChat(
+        solverSecret: solver.privateKey,
+        partyPubkey: sender.publicKey,
+        payload: blob,
+        tradeId: 'trade-2',
+      ),
+      throwsA(isA<Nip44Exception>()),
+    );
+    expect(
+      () => openSealedTradeChat(
+        solverSecret: counterparty.privateKey,
+        partyPubkey: sender.publicKey,
+        payload: blob,
         tradeId: 'trade-1',
-        notes: [
-          TradeNote(
-            id: 'huge',
-            tradeId: 'trade-1',
-            at: at,
-            kind: TradeNoteKind.text,
-            text: 'b' * 70000,
-          ),
-        ],
+      ),
+      throwsA(isA<Nip44Exception>()),
+    );
+
+    final message = nip44EncryptWithConversationKey(
+      conversationKeyHex: opened.chatKeyHex,
+      plaintext: jsonEncode({
+        'v': 1,
+        'trade_id': 'trade-1',
+        'type': 'text',
+        'text': 'paid',
+      }),
+    );
+    final read = jsonDecode(
+      readTradeMessage(chatKeyHex: opened.chatKeyHex, payload: message),
+    );
+    expect(read['text'], 'paid');
+    expect(
+      () => nip44Decrypt(
+        secretKey: solver.privateKey,
+        publicKey: sender.publicKey,
+        payload: message,
       ),
       throwsA(isA<Nip44Exception>()),
     );

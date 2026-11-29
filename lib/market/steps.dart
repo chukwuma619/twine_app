@@ -33,7 +33,7 @@ String tradeTitle(TradePhase phase, TradeSide? side) {
     case TradePhase.waitingFiat:
       switch (side) {
         case TradeSide.seller:
-          return 'Share your account';
+          return 'Waiting for the buyer to pay';
         case TradeSide.buyer:
           return 'Pay the seller';
         case null:

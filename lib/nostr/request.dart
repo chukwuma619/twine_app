@@ -14,6 +14,7 @@ class NewOrderDraft {
     required this.pricePerCkb,
     required this.min,
     required this.max,
+    required this.paymentDetails,
   });
 
   final String availableCkb;
@@ -21,6 +22,7 @@ class NewOrderDraft {
   final String pricePerCkb;
   final String min;
   final String max;
+  final String paymentDetails;
 
   String? validate() {
     final available = _amount(availableCkb, 'how much CKB this post covers');
@@ -52,6 +54,9 @@ class NewOrderDraft {
     if (CurrencyService().findByCode(currency) == null) {
       return 'Pick a currency.';
     }
+    final details = paymentDetails.trim();
+    if (details.isEmpty) return 'Write the payment details.';
+    if (details.length > 500) return 'Payment details are too long.';
     return null;
   }
 
@@ -65,6 +70,7 @@ class NewOrderDraft {
         'price_per_ckb': pricePerCkb.trim(),
         'min': min.trim(),
         'max': max.trim(),
+        'payment_details': paymentDetails.trim(),
       },
     );
   }

@@ -20,7 +20,10 @@ pub struct Outbox {
 
 impl Outbox {
     pub async fn enqueue(&self, event: Event) {
-        self.queued.lock().await.push_back(Pending { event, attempts: 0 });
+        self.queued
+            .lock()
+            .await
+            .push_back(Pending { event, attempts: 0 });
     }
 
     pub async fn flush(&self, client: &Client) -> usize {

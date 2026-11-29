@@ -153,31 +153,6 @@ class TwineMarket extends ChangeNotifier {
     );
   }
 
-  Future<String?> shareDetails(
-    String tradeId, {
-    required String details,
-  }) async {
-    final trade = book.trade(tradeId);
-    if (trade == null) return 'That trade is not on this device yet.';
-    final order = trade.orderId.isEmpty ? null : book.order(trade.orderId);
-    if (sideOn(trade, accountPubkey, order) != TradeSide.seller) {
-      return 'The seller sends the payment details.';
-    }
-    if (trade.phase != TradePhase.waitingFiat) {
-      return 'Send the payment details after the CKB is locked.';
-    }
-    final text = details.trim();
-    if (text.isEmpty) return 'Write the payment details.';
-    if (text.length > maxChatText) return 'That message is too long.';
-    return _sendChat(
-      ChatBody(
-        tradeId: tradeId,
-        kind: TradeNoteKind.paymentDetails,
-        text: text,
-      ),
-    );
-  }
-
   /// Sends a payment receipt photo to the trade thread.
   Future<String?> sendReceipt(String tradeId, String image) async {
     final trade = book.trade(tradeId);
@@ -220,8 +195,8 @@ class TwineMarket extends ChangeNotifier {
     if (sideOn(trade, accountPubkey, order) != TradeSide.buyer) {
       return 'The buyer marks the payment as sent.';
     }
-    if (book.paymentDetails(tradeId) == null) {
-      return 'Wait for the seller to share the payment details.';
+    if ((trade.paymentDetails?.trim() ?? '').isEmpty) {
+      return 'This post has no payment details.';
     }
     if (book.paymentProof(tradeId) == null) {
       final receipt = image?.trim();
@@ -263,14 +238,23 @@ class TwineMarket extends ChangeNotifier {
     if (secret == null || secret.isEmpty) {
       return 'The account key is not on this device.';
     }
+    final trade = book.trade(tradeId);
+    final peer = trade == null
+        ? null
+        : TwineKeys.parsePublicKey(counterparty(trade, accountPubkey) ?? '');
+    if (peer == null) {
+      return 'The other person is not on this trade yet.';
+    }
     final List<String> evidence;
     try {
-      evidence = sealTradeEvidence(
-        secretKey: secret,
-        solverPubkey: solver,
-        tradeId: tradeId,
-        notes: book.thread(tradeId),
-      );
+      evidence = [
+        sealTradeChatKey(
+          secretKey: secret,
+          peerPubkey: peer,
+          solverPubkey: solver,
+          tradeId: tradeId,
+        ),
+      ];
     } on Nip44Exception catch (error) {
       return "This trade's chat could not be sealed for the solver. ${error.message}";
     }

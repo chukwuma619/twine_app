@@ -11,6 +11,7 @@ void main() {
       pricePerCkb: '1500',
       min: '150000',
       max: '300000',
+      paymentDetails: 'Access Bank 0123456789',
     );
 
     expect(draft.validate(), isNull);
@@ -23,6 +24,7 @@ void main() {
       'price_per_ckb': '1500',
       'min': '150000',
       'max': '300000',
+      'payment_details': 'Access Bank 0123456789',
     });
   });
 
@@ -33,6 +35,7 @@ void main() {
       pricePerCkb: '1500',
       min: '150000',
       max: '300000',
+      paymentDetails: 'Access Bank 0123456789',
     );
     expect(euro.validate(), isNull);
     final payload = euro.envelope().payload as Map;
@@ -44,6 +47,7 @@ void main() {
       pricePerCkb: '1500',
       min: '150000',
       max: '300000',
+      paymentDetails: 'Access Bank 0123456789',
     );
     expect(unknown.validate(), 'Pick a currency.');
   });
@@ -55,6 +59,7 @@ void main() {
       pricePerCkb: '1500',
       min: '3000',
       max: '180000',
+      paymentDetails: 'Access Bank 0123456789',
     );
     expect(draft.validate(), 'The minimum trade is 100 CKB.');
   });
@@ -66,6 +71,7 @@ void main() {
       pricePerCkb: '1500',
       min: '150000',
       max: '300000',
+      paymentDetails: 'Access Bank 0123456789',
     );
     expect(draft.validate(), 'The maximum exceeds the CKB available.');
   });
@@ -77,8 +83,21 @@ void main() {
       pricePerCkb: '1',
       min: '20',
       max: '10',
+      paymentDetails: 'Access Bank 0123456789',
     );
     expect(draft.validate(), 'The minimum is above the maximum.');
+  });
+
+  test('a post needs the account the buyer pays', () {
+    const blank = NewOrderDraft(
+      availableCkb: '200',
+      fiatCurrency: 'NGN',
+      pricePerCkb: '1500',
+      min: '150000',
+      max: '300000',
+      paymentDetails: '   ',
+    );
+    expect(blank.validate(), 'Write the payment details.');
   });
 
   test('a take names the post and the amount', () {

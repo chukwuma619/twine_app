@@ -184,7 +184,7 @@ void main() {
     expect(find.text('Waiting for the seller'), findsOneWidget);
     expect(
       find.text(
-        'When the seller locks the CKB, they send the payment details.',
+        'When the seller locks the CKB, the payment details from the post are shown here.',
       ),
       findsOneWidget,
     );
@@ -222,9 +222,9 @@ void main() {
         ),
       ),
     );
-    expect(find.text('Payment details'), findsOneWidget);
-    expect(find.text('Send'), findsOneWidget);
-    expect(find.text('The hold is locked.'), findsNothing);
+    expect(find.text('Waiting for the buyer to pay'), findsOneWidget);
+    expect(find.text('Send'), findsNothing);
+    expect(find.text("I've paid"), findsNothing);
 
     await tester.pumpWidget(
       MaterialApp(
@@ -239,17 +239,12 @@ void main() {
       ),
     );
     expect(find.text('Pay the seller'), findsOneWidget);
-    expect(
-      find.text(
-        'The CKB is locked. Waiting for the seller to share the payment details.',
-      ),
-      findsOneWidget,
-    );
+    expect(find.text('This post has no payment details.'), findsOneWidget);
     expect(find.text('Pay 2500 NGN.'), findsOneWidget);
     expect(find.text("I've paid"), findsNothing);
   });
 
-  testWidgets('the buyer reads the payment details the seller sent', (
+  testWidgets('the buyer pays the account stored on the post', (
     tester,
   ) async {
     final order = _order(maker: 'seller');
@@ -267,17 +262,9 @@ void main() {
           reference: 'trade-1',
           sellerNostr: 'seller',
           buyerNostr: 'buyer',
+          paymentDetails: 'GTBank\nAda Lovelace\n0123456789',
         ),
       ],
-    );
-    market.book.addNote(
-      TradeNote(
-        id: 'note-1',
-        tradeId: 'trade-1',
-        at: DateTime.utc(2026, 10, 6),
-        kind: TradeNoteKind.paymentDetails,
-        text: 'GTBank\nAda Lovelace\n0123456789',
-      ),
     );
 
     await tester.pumpWidget(
@@ -288,7 +275,10 @@ void main() {
 
     expect(find.textContaining('0123456789'), findsOneWidget);
     expect(find.textContaining('Ada Lovelace'), findsOneWidget);
-    expect(find.text('Payment details'), findsOneWidget);
+    expect(
+      find.text('Pay this account. It was fixed when the post was created.'),
+      findsOneWidget,
+    );
     expect(find.text('Pay here'), findsNothing);
     expect(find.text("I've paid"), findsOneWidget);
     final dispute = tester.widget<TextButton>(
@@ -360,6 +350,13 @@ void main() {
 
     await tester.ensureVisible(find.text('Post'));
     await tester.tap(find.text('Post'));
+    await tester.pump();
+    expect(find.text('Write the payment details.'), findsOneWidget);
+    expect(sent, isNull);
+
+    await tester.enterText(_field('Payment details'), 'Access Bank 0123456789');
+    await tester.ensureVisible(find.text('Post'));
+    await tester.tap(find.text('Post'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Confirm'));
     await tester.pumpAndSettle();
@@ -367,6 +364,7 @@ void main() {
     expect(sent?.fiatCurrency, 'NGN');
     expect(sent?.min, '150000');
     expect(sent?.max, '300000');
+    expect(sent?.paymentDetails, 'Access Bank 0123456789');
     expect(find.text('Open'), findsOneWidget);
   });
 
@@ -784,7 +782,7 @@ void main() {
   });
 
   testWidgets(
-    'seller can reopen payment details and buyer can attach receipt in fiatSent',
+    'the posted account stays fixed and the buyer can attach a receipt',
     (tester) async {
       final order = _order(maker: 'seller');
       final sellerMarket = _market(
@@ -801,18 +799,9 @@ void main() {
             reference: 'trade-1',
             sellerNostr: 'seller',
             buyerNostr: 'buyer',
+            paymentDetails: 'GTBank\n0123456789',
           ),
         ],
-      );
-      sellerMarket.book.addNote(
-        TradeNote(
-          id: 'note-1',
-          tradeId: 'trade-1',
-          at: DateTime.utc(2026, 10, 6),
-          kind: TradeNoteKind.paymentDetails,
-          author: 'seller',
-          text: 'GTBank\n0123456789',
-        ),
       );
 
       await tester.pumpWidget(
@@ -821,11 +810,9 @@ void main() {
         ),
       );
 
-      expect(find.text('Update payment details'), findsOneWidget);
-      await tester.tap(find.text('Update payment details'));
-      await tester.pump();
-      expect(_field('Payment details'), findsOneWidget);
-      expect(find.text('Keep current details'), findsOneWidget);
+      expect(find.textContaining('0123456789'), findsOneWidget);
+      expect(find.text('Update payment details'), findsNothing);
+      expect(find.text('Send'), findsNothing);
 
       await tester.tap(find.byTooltip('Trade details'));
       await tester.pumpAndSettle();

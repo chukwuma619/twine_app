@@ -21,7 +21,7 @@ import '../ui/twine_tokens.dart';
 import 'market.dart';
 import 'notice_bar.dart';
 
-enum _Work { share, paid, invoice, chat, release, dispute, cancel }
+enum _Work { paid, invoice, chat, release, dispute, cancel }
 
 class TradePage extends StatefulWidget {
   const TradePage({
@@ -41,9 +41,6 @@ class TradePage extends StatefulWidget {
 
 class _TradePageState extends State<TradePage> {
   final _invoice = TextEditingController();
-  final _details = TextEditingController();
-  final _detailsFocus = FocusNode();
-  final _detailsFieldKey = GlobalKey();
   final _chat = TextEditingController();
   final _thread = ScrollController();
   String? _error;
@@ -51,7 +48,6 @@ class _TradePageState extends State<TradePage> {
   bool _lifting = false;
   bool _nearLimit = false;
   bool _shiftHeld = false;
-  bool _editingDetails = false;
   _Work? _busy;
   int _pinned = -1;
   double _lastBottomInset = 0;
@@ -61,19 +57,13 @@ class _TradePageState extends State<TradePage> {
     super.initState();
     _chat.addListener(_onDraft);
     _invoice.addListener(_clearError);
-    _details.addListener(_clearError);
-    _detailsFocus.addListener(_onDetailsFocus);
   }
 
   @override
   void dispose() {
     _chat.removeListener(_onDraft);
     _invoice.removeListener(_clearError);
-    _details.removeListener(_clearError);
-    _detailsFocus.removeListener(_onDetailsFocus);
     _invoice.dispose();
-    _details.dispose();
-    _detailsFocus.dispose();
     _chat.dispose();
     _thread.dispose();
     super.dispose();
@@ -82,10 +72,6 @@ class _TradePageState extends State<TradePage> {
   void _clearError() {
     if (_error == null || !mounted) return;
     setState(() => _error = null);
-  }
-
-  void _onDetailsFocus() {
-    if (mounted) setState(() {});
   }
 
   void _onDraft() {
@@ -155,7 +141,6 @@ class _TradePageState extends State<TradePage> {
           solverWindowSecs: trade.solverWindowSecs,
           record: trade.record,
         );
-        final details = widget.market.book.paymentDetails(trade.id);
         final proof = widget.market.book.paymentProof(trade.id);
         final peer = counterparty(trade, widget.market.accountPubkey);
         final theme = Theme.of(context);
@@ -164,16 +149,6 @@ class _TradePageState extends State<TradePage> {
         final notice = _banner ?? stored ?? _error;
         final waitingFiat =
             side == TradeSide.buyer && trade.phase == TradePhase.waitingFiat;
-        final shareDetails =
-            side == TradeSide.seller &&
-            trade.phase == TradePhase.waitingFiat &&
-            (details == null || _editingDetails);
-        final canEditDetails =
-            side == TradeSide.seller &&
-            trade.phase == TradePhase.waitingFiat &&
-            details != null &&
-            !_editingDetails &&
-            peer != null;
         final outcome = tradeOutcome(trade.phase);
         final compose =
             peer != null &&
@@ -181,11 +156,6 @@ class _TradePageState extends State<TradePage> {
             trade.phase != TradePhase.refunding;
         final lines = _lines(trade.id);
         final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
-        final draftingDetails =
-            shareDetails &&
-            peer != null &&
-            bottomInset > 0 &&
-            _detailsFocus.hasFocus;
         _pin(
           lines.length + (outcome == null ? 0 : 1),
           bottomInset: bottomInset,
@@ -194,25 +164,16 @@ class _TradePageState extends State<TradePage> {
           trade: trade,
           side: side,
           actions: actions,
-          details: details,
           proof: proof,
-          peer: peer,
-          shareDetails: shareDetails,
           waitingFiat: waitingFiat,
         );
-        final controls = draftingDetails
-            ? null
-            : _controls(
-                trade: trade,
-                actions: actions,
-                details: details,
-                proof: proof,
-                peer: peer,
-                shareDetails: shareDetails,
-                canEditDetails: canEditDetails,
-                waitingFiat: waitingFiat,
-                side: side,
-              );
+        final controls = _controls(
+          trade: trade,
+          actions: actions,
+          proof: proof,
+          waitingFiat: waitingFiat,
+          side: side,
+        );
         return Scaffold(
           resizeToAvoidBottomInset: true,
           appBar: AppBar(
@@ -252,37 +213,6 @@ class _TradePageState extends State<TradePage> {
                       final dockCap = keyboardOpen
                           ? (height * 0.22 < 120 ? height * 0.22 : 120.0)
                           : (height * 0.28 < 168 ? height * 0.28 : 168.0);
-                      if (draftingDetails) {
-                        return Padding(
-                          padding: const EdgeInsets.fromLTRB(
-                            TwineTokens.md,
-                            TwineTokens.sm,
-                            TwineTokens.md,
-                            TwineTokens.sm,
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Expanded(child: _detailsField(expand: true)),
-                              const SizedBox(height: TwineTokens.sm),
-                              _primary(
-                                'Send',
-                                _Work.share,
-                                () => _share(trade),
-                              ),
-                              if (_editingDetails)
-                                TextButton(
-                                  onPressed: _blocked
-                                      ? null
-                                      : () => setState(
-                                          () => _editingDetails = false,
-                                        ),
-                                  child: const Text('Keep current details'),
-                                ),
-                            ],
-                          ),
-                        );
-                      }
                       return Column(
                         children: [
                           ConstrainedBox(
@@ -316,7 +246,7 @@ class _TradePageState extends State<TradePage> {
                     },
                   ),
                 ),
-                if (compose && !draftingDetails)
+                if (compose)
                   _composer(trade, side: side, separated: controls == null),
               ],
             ),
@@ -493,10 +423,7 @@ class _TradePageState extends State<TradePage> {
     required TwineTrade trade,
     required TradeSide? side,
     required TradeActions actions,
-    required TradeNote? details,
     required TradeNote? proof,
-    required String? peer,
-    required bool shareDetails,
     required bool waitingFiat,
   }) {
     final children = <Widget>[];
@@ -506,20 +433,12 @@ class _TradePageState extends State<TradePage> {
       children.add(child);
     }
 
-    if (shareDetails && peer != null) {
-      add(
-        const Text(
-          'The CKB is locked. Send the payment details the buyer should use.',
-        ),
-      );
-    } else if (shareDetails) {
-      add(const Text('Waiting to learn who the buyer is.'));
-    } else if (waitingFiat && details == null) {
-      add(
-        const Text(
-          'The CKB is locked. Waiting for the seller to share the payment details.',
-        ),
-      );
+    final posted = trade.paymentDetails?.trim() ?? '';
+    if (posted.isNotEmpty) {
+      add(const Text('Pay this account. It was fixed when the post was created.'));
+      add(SelectableText(posted));
+    } else if (waitingFiat) {
+      add(const Text('This post has no payment details.'));
     }
     if (trade.payoutFailure != null) {
       add(
@@ -541,6 +460,14 @@ class _TradePageState extends State<TradePage> {
       }
     }
     if (actions.payHold) {
+      final lock = trade.lockShannons;
+      final budget = trade.routingBudgetShannons;
+      if (lock != null && lock.isNotEmpty) {
+        final extra = budget == null || budget.isEmpty || budget == '0'
+            ? ''
+            : ' ${shannonsToCkb(budget)} CKB of that is the Fiber routing budget. A direct channel leaves it in the hub channel.';
+        add(Text('This invoice locks ${shannonsToCkb(lock)} CKB.$extra'));
+      }
       add(
         _InvoiceCard(
           invoice: trade.holdInvoice!,
@@ -552,7 +479,7 @@ class _TradePageState extends State<TradePage> {
         trade.phase == TradePhase.waitingHold) {
       add(
         const Text(
-          'When the seller locks the CKB, they send the payment details.',
+          'When the seller locks the CKB, the payment details from the post are shown here.',
         ),
       );
     } else if (side == null && trade.phase == TradePhase.waitingHold) {
@@ -582,11 +509,7 @@ class _TradePageState extends State<TradePage> {
   Widget? _controls({
     required TwineTrade trade,
     required TradeActions actions,
-    required TradeNote? details,
     required TradeNote? proof,
-    required String? peer,
-    required bool shareDetails,
-    required bool canEditDetails,
     required bool waitingFiat,
     required TradeSide? side,
   }) {
@@ -596,36 +519,6 @@ class _TradePageState extends State<TradePage> {
       children.add(child);
     }
 
-    if (shareDetails && peer != null) {
-      add(_detailsField(expand: false));
-      add(_primary('Send', _Work.share, () => _share(trade)));
-      if (_editingDetails) {
-        add(
-          TextButton(
-            onPressed: _blocked
-                ? null
-                : () => setState(() => _editingDetails = false),
-            child: const Text('Keep current details'),
-          ),
-          gap: TwineTokens.xxs,
-        );
-      }
-    } else if (canEditDetails && details != null) {
-      add(
-        TextButton(
-          onPressed: _blocked
-              ? null
-              : () {
-                  setState(() {
-                    _details.text = details.detailsText;
-                    _editingDetails = true;
-                  });
-                },
-          child: const Text('Update payment details'),
-        ),
-        gap: TwineTokens.xs,
-      );
-    }
     if (actions.submitInvoice) {
       add(_invoiceField(trade));
       add(
@@ -638,7 +531,7 @@ class _TradePageState extends State<TradePage> {
         ),
       );
     }
-    if (waitingFiat && details != null) {
+    if (waitingFiat && (trade.paymentDetails?.trim().isNotEmpty ?? false)) {
       add(_primary("I've paid", _Work.paid, () => _paid(trade, proof != null)));
     } else if (actions.sendFiat && trade.phase != TradePhase.waitingFiat) {
       add(_invoiceField(trade));
@@ -668,27 +561,6 @@ class _TradePageState extends State<TradePage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: children,
-    );
-  }
-
-  Widget _detailsField({required bool expand}) {
-    final theme = Theme.of(context);
-    return TextField(
-      key: _detailsFieldKey,
-      controller: _details,
-      focusNode: _detailsFocus,
-      enabled: !_blocked,
-      minLines: expand ? null : 3,
-      maxLines: expand ? null : 6,
-      expands: expand,
-      textAlignVertical: expand ? TextAlignVertical.top : null,
-      textCapitalization: TextCapitalization.sentences,
-      decoration: TwineTokens.field(
-        theme,
-        label: 'Payment details',
-        alignLabelWithHint: true,
-        hint: 'How the buyer should pay',
-      ),
     );
   }
 
@@ -1179,23 +1051,9 @@ class _TradePageState extends State<TradePage> {
     });
   }
 
-  Future<void> _share(TwineTrade trade) async {
-    await _run(_Work.share, () {
-      return widget.market.shareDetails(trade.id, details: _details.text);
-    });
-    if (!mounted) return;
-    if (_error == null) {
-      setState(() {
-        _details.clear();
-        _editingDetails = false;
-      });
-    }
-  }
-
   Future<void> _paid(TwineTrade trade, bool hasProof) async {
     if (_busy != null || widget.market.sending) return;
-    final details = widget.market.book.paymentDetails(trade.id);
-    if (details == null) return;
+    if ((trade.paymentDetails?.trim() ?? '').isEmpty) return;
     final paid = await showModalBottomSheet<_PaidInput>(
       context: context,
       isScrollControlled: true,
@@ -2114,7 +1972,7 @@ String? _fiatSentLine(TwineTrade trade, TradeSide? side) {
     if (side == TradeSide.seller) {
       return 'The release window has passed. The buyer can open a dispute.';
     }
-    return 'The seller has not released. Open a dispute and send this trade\'s chat. The solver cannot pay you without it.';
+    return 'The seller has not released. Open a dispute so the solver can read this trade\'s chat. The solver cannot pay you without it.';
   }
   if (side == TradeSide.seller) {
     return 'The buyer says they paid. Release the CKB after the money is in your account.';
@@ -2139,7 +1997,7 @@ String _solverWindowLabel(int? secs) {
 
 String _disputeConfirmBody({required TradeSide? side, required String hours}) {
   final seal =
-      'This sends this trade\'s chat to the solver, sealed so only they can read it.';
+      'This lets the solver read this trade\'s chat. The messages stay sealed, and only the solver can open them.';
   final timing =
       'The solver decides within $hours. If that decision lands after the hold can no longer be paid, the CKB returns to the seller. A receipt means the seller still owes the fiat.';
   switch (side) {
@@ -2615,7 +2473,7 @@ List<String> _timing(TwineTrade trade, TradeSide? side, DateTime now) {
         _releaseMissed(trade, now)) {
       lines.add(
         side == TradeSide.buyer
-            ? 'The seller missed the release window. Open a dispute and send this trade\'s chat.'
+            ? 'The seller missed the release window. Open a dispute so the solver can read this trade\'s chat.'
             : 'The release window has passed. The buyer can open a dispute.',
       );
     } else if (trade.releaseBy != null &&

@@ -3,6 +3,7 @@ import 'phase.dart';
 const recordFiatOwed = 'fiat-owed';
 const recordBuyerUnpaid = 'buyer-unpaid';
 const recordUnresolved = 'unresolved';
+const recordSettled = 'settled';
 
 String? recordLabel(String? outcome) {
   switch (outcome) {
@@ -12,6 +13,8 @@ String? recordLabel(String? outcome) {
       return 'Buyer unpaid';
     case recordUnresolved:
       return 'Unresolved';
+    case recordSettled:
+      return 'Settled';
     default:
       return null;
   }
@@ -25,6 +28,8 @@ String? recordLine(String? outcome) {
       return 'Buyer unpaid. The solver found the buyer did not pay.';
     case recordUnresolved:
       return 'Unresolved. The solver window ended with no decision. The CKB still returns to the seller.';
+    case recordSettled:
+      return 'Settled. The buyer received the CKB.';
     default:
       return null;
   }
