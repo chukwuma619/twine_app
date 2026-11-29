@@ -9,6 +9,7 @@ import '../market/chat.dart';
 import '../market/phase.dart';
 import '../market/role.dart';
 import '../nostr/chat.dart';
+import '../nostr/ckb_rates.dart';
 import '../nostr/envelope.dart';
 import '../nostr/evidence.dart';
 import '../nostr/keys.dart';
@@ -35,6 +36,7 @@ class TwineMarket extends ChangeNotifier {
   TwineBook book;
 
   String? solverPubkey;
+  CkbRates? ckbRates;
 
   bool ready = false;
   bool sending = false;
@@ -49,6 +51,7 @@ class TwineMarket extends ChangeNotifier {
   StreamSubscription<DaemonReplyEvent>? _replySub;
   StreamSubscription<TwineOrder>? _orderSub;
   StreamSubscription<ChatEvent>? _chatSub;
+  StreamSubscription<CkbRates>? _ratesSub;
   Future<void>? _opening;
   int _generation = 0;
   Set<String> _ordersBeforePost = const {};
@@ -304,9 +307,11 @@ class TwineMarket extends ChangeNotifier {
     _replySub?.cancel();
     _orderSub?.cancel();
     _chatSub?.cancel();
+    _ratesSub?.cancel();
     _replySub = null;
     _orderSub = null;
     _chatSub = null;
+    _ratesSub = null;
   }
 
   Future<void> _open() async {
@@ -319,6 +324,7 @@ class TwineMarket extends ChangeNotifier {
     _replySub = nostr.replies.listen(_onReply, onError: (_) {});
     _orderSub = nostr.orders.listen(_onOrder, onError: (_) {});
     _chatSub = nostr.chats.listen(_onChat, onError: (_) {});
+    _ratesSub = nostr.ckbRates.listen(applyRates, onError: (_) {});
     nostr.onSocketsReplaced = null;
     if (generation != _generation) return;
     ready = true;
@@ -424,6 +430,12 @@ class TwineMarket extends ChangeNotifier {
       if (!_stopped) notifyListeners();
       return 'Could not reach the relays.';
     }
+  }
+
+  void applyRates(CkbRates next) {
+    if (_stopped || !next.isNewerThan(ckbRates)) return;
+    ckbRates = next;
+    notifyListeners();
   }
 
   void _onOrder(TwineOrder order) {

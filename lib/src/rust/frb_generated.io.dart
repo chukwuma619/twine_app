@@ -35,6 +35,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
       ._rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerOrderStreamPtr;
 
   CrossPlatformFinalizerArg
+  get rust_arc_decrement_strong_count_RatesStreamPtr => wire
+      ._rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRatesStreamPtr;
+
+  CrossPlatformFinalizerArg
   get rust_arc_decrement_strong_count_ReplyStreamPtr => wire
       ._rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerReplyStreamPtr;
 
@@ -56,6 +60,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   OrderStream
   dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerOrderStream(
+    dynamic raw,
+  );
+
+  @protected
+  RatesStream
+  dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRatesStream(
     dynamic raw,
   );
 
@@ -84,6 +94,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  RatesStream
+  dco_decode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRatesStream(
+    dynamic raw,
+  );
+
+  @protected
   ReplyStream
   dco_decode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerReplyStream(
     dynamic raw,
@@ -104,6 +120,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   OrderStream
   dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerOrderStream(
+    dynamic raw,
+  );
+
+  @protected
+  RatesStream
+  dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRatesStream(
     dynamic raw,
   );
 
@@ -130,6 +152,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   OrderDto dco_decode_box_autoadd_order_dto(dynamic raw);
+
+  @protected
+  RatesDto dco_decode_box_autoadd_rates_dto(dynamic raw);
 
   @protected
   ReplyDto dco_decode_box_autoadd_reply_dto(dynamic raw);
@@ -165,10 +190,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   OrderDto? dco_decode_opt_box_autoadd_order_dto(dynamic raw);
 
   @protected
+  RatesDto? dco_decode_opt_box_autoadd_rates_dto(dynamic raw);
+
+  @protected
   ReplyDto? dco_decode_opt_box_autoadd_reply_dto(dynamic raw);
 
   @protected
   OrderDto dco_decode_order_dto(dynamic raw);
+
+  @protected
+  RatesDto dco_decode_rates_dto(dynamic raw);
 
   @protected
   ReplyDto dco_decode_reply_dto(dynamic raw);
@@ -204,6 +235,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  RatesStream
+  sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRatesStream(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   ReplyStream
   sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerReplyStream(
     SseDeserializer deserializer,
@@ -224,6 +261,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   OrderStream
   sse_decode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerOrderStream(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  RatesStream
+  sse_decode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRatesStream(
     SseDeserializer deserializer,
   );
 
@@ -252,6 +295,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  RatesStream
+  sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRatesStream(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   ReplyStream
   sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerReplyStream(
     SseDeserializer deserializer,
@@ -274,6 +323,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   OrderDto sse_decode_box_autoadd_order_dto(SseDeserializer deserializer);
+
+  @protected
+  RatesDto sse_decode_box_autoadd_rates_dto(SseDeserializer deserializer);
 
   @protected
   ReplyDto sse_decode_box_autoadd_reply_dto(SseDeserializer deserializer);
@@ -311,10 +363,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   OrderDto? sse_decode_opt_box_autoadd_order_dto(SseDeserializer deserializer);
 
   @protected
+  RatesDto? sse_decode_opt_box_autoadd_rates_dto(SseDeserializer deserializer);
+
+  @protected
   ReplyDto? sse_decode_opt_box_autoadd_reply_dto(SseDeserializer deserializer);
 
   @protected
   OrderDto sse_decode_order_dto(SseDeserializer deserializer);
+
+  @protected
+  RatesDto sse_decode_rates_dto(SseDeserializer deserializer);
 
   @protected
   ReplyDto sse_decode_reply_dto(SseDeserializer deserializer);
@@ -363,6 +421,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void
+  sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRatesStream(
+    RatesStream self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
   sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerReplyStream(
     ReplyStream self,
     SseSerializer serializer,
@@ -391,6 +456,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void
+  sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRatesStream(
+    RatesStream self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
   sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerReplyStream(
     ReplyStream self,
     SseSerializer serializer,
@@ -414,6 +486,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void
   sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerOrderStream(
     OrderStream self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRatesStream(
+    RatesStream self,
     SseSerializer serializer,
   );
 
@@ -448,6 +527,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_order_dto(
     OrderDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_rates_dto(
+    RatesDto self,
     SseSerializer serializer,
   );
 
@@ -503,6 +588,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_rates_dto(
+    RatesDto? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_reply_dto(
     ReplyDto? self,
     SseSerializer serializer,
@@ -510,6 +601,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_order_dto(OrderDto self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_rates_dto(RatesDto self, SseSerializer serializer);
 
   @protected
   void sse_encode_reply_dto(ReplyDto self, SseSerializer serializer);
@@ -644,6 +738,40 @@ class RustLibWire implements BaseWire {
       );
   late final _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerOrderStream =
       _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerOrderStreamPtr
+          .asFunction<void Function(ffi.Pointer<ffi.Void>)>();
+
+  void
+  rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRatesStream(
+    ffi.Pointer<ffi.Void> ptr,
+  ) {
+    return _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRatesStream(
+      ptr,
+    );
+  }
+
+  late final _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRatesStreamPtr =
+      _lookup<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>(
+        'frbgen_twine_app_rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRatesStream',
+      );
+  late final _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRatesStream =
+      _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRatesStreamPtr
+          .asFunction<void Function(ffi.Pointer<ffi.Void>)>();
+
+  void
+  rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRatesStream(
+    ffi.Pointer<ffi.Void> ptr,
+  ) {
+    return _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRatesStream(
+      ptr,
+    );
+  }
+
+  late final _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRatesStreamPtr =
+      _lookup<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>(
+        'frbgen_twine_app_rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRatesStream',
+      );
+  late final _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRatesStream =
+      _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRatesStreamPtr
           .asFunction<void Function(ffi.Pointer<ffi.Void>)>();
 
   void

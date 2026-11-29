@@ -291,7 +291,7 @@ class _LivePost extends StatelessWidget {
     return ListenableBuilder(
       listenable: market,
       builder: (context, _) {
-        return PostPage(onSubmit: market.post);
+        return PostPage(rates: market.ckbRates, onSubmit: market.post);
       },
     );
   }
@@ -438,6 +438,7 @@ class _PostCard extends StatelessWidget {
     final listed = order.status == PostStatus.open;
     final canTake = listed && !mine && order.hasCkb;
     final muted = TwineTokens.muted(theme);
+    final marketRate = market.ckbRates?.quote(order.fiatCurrency)?.line;
     final Widget? action;
     if (open != null) {
       action = FilledButton.tonal(
@@ -497,6 +498,10 @@ class _PostCard extends StatelessWidget {
                         style: TwineTokens.price(theme),
                       ),
                       Text('per CKB', style: muted),
+                      if (marketRate != null) ...[
+                        const SizedBox(height: TwineTokens.xxs),
+                        Text(marketRate, style: muted),
+                      ],
                       const SizedBox(height: TwineTokens.xs),
                       Text(
                         '${order.availableCkb} CKB',

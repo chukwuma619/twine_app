@@ -17,8 +17,14 @@ const kindFiberNode = 31421;
 /// Addressable trade outcome. The `d` tag is the trade id.
 const kindTradeRecord = 31422;
 
+/// Addressable CKB/fiat rates. The `d` tag is [ckbRatesTag].
+const kindCkbRates = 31423;
+
 /// `d` tag on a Fiber node announcement.
 const fiberNodeTag = 'fiber-node';
+
+/// `d` tag on the hub's CKB rate map.
+const ckbRatesTag = 'ckb-rates';
 
 const actionNewOrder = 'new-order';
 const actionTake = 'take';

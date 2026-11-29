@@ -1,17 +1,18 @@
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
-use anyhow::{Context, Result, bail};
+use anyhow::{bail, Context, Result};
 use nostr::nips::nip44::{self, Version};
 use nostr_sdk::prelude::*;
-use tokio::sync::{Mutex, broadcast};
+use tokio::sync::{broadcast, Mutex};
 use tracing::{info, warn};
 
-use crate::events::{ChatDto, FiberDto, OrderDto, ReplyDto};
+use crate::events::{ChatDto, FiberDto, OrderDto, RatesDto, ReplyDto};
 use crate::keys::{keys_from_secret, require_websocket};
 use crate::kinds::{
-    FIBER_NODE_TAG, KIND_ACTION, KIND_CHAT, KIND_FIBER_NODE, KIND_ORDER, KIND_TRADE_RECORD,
-    SUB_ACTIONS, SUB_CHAT, SUB_FIBER, SUB_ORDERS, SUB_TRADE_RECORDS,
+    CKB_RATES_TAG, FIBER_NODE_TAG, KIND_ACTION, KIND_CHAT, KIND_CKB_RATES, KIND_FIBER_NODE,
+    KIND_ORDER, KIND_TRADE_RECORD, SUB_ACTIONS, SUB_CHAT, SUB_CKB_RATES, SUB_FIBER, SUB_ORDERS,
+    SUB_TRADE_RECORDS,
 };
 use crate::live_subs::LiveSubs;
 use crate::outbox::{self, Outbox};
@@ -37,6 +38,7 @@ pub struct Pool {
     replies: broadcast::Sender<ReplyDto>,
     orders: broadcast::Sender<OrderDto>,
     fiber: broadcast::Sender<FiberDto>,
+    rates: broadcast::Sender<RatesDto>,
     chats: broadcast::Sender<ChatDto>,
     chat_authors: Mutex<Vec<String>>,
     chat_trades: Mutex<Vec<String>>,
@@ -58,6 +60,10 @@ impl Pool {
         self.fiber.subscribe()
     }
 
+    pub fn rates(&self) -> broadcast::Receiver<RatesDto> {
+        self.rates.subscribe()
+    }
+
     pub fn chats(&self) -> broadcast::Receiver<ChatDto> {
         self.chats.subscribe()
     }
@@ -67,7 +73,11 @@ pub fn pool() -> Result<Arc<Pool>> {
     POOL.get().cloned().context("nostr pool is not initialized")
 }
 
-pub async fn initialize(nsec: String, daemon_hex: String, relays: Vec<String>) -> Result<Vec<String>> {
+pub async fn initialize(
+    nsec: String,
+    daemon_hex: String,
+    relays: Vec<String>,
+) -> Result<Vec<String>> {
     let keys = keys_from_secret(&nsec)?;
     let daemon = PublicKey::parse(daemon_hex.trim()).context("invalid daemon key")?;
     let relays = normalize_relays(&relays)?;
@@ -102,6 +112,7 @@ pub async fn initialize(nsec: String, daemon_hex: String, relays: Vec<String>) -
     let (replies, _) = broadcast::channel(256);
     let (orders, _) = broadcast::channel(256);
     let (fiber, _) = broadcast::channel(256);
+    let (rates, _) = broadcast::channel(256);
     let (chats, _) = broadcast::channel(256);
     let pool = Arc::new(Pool {
         client,
@@ -112,6 +123,7 @@ pub async fn initialize(nsec: String, daemon_hex: String, relays: Vec<String>) -
         replies,
         orders,
         fiber,
+        rates,
         chats,
         chat_authors: Mutex::new(Vec::new()),
         chat_trades: Mutex::new(Vec::new()),
@@ -285,6 +297,16 @@ impl Pool {
                     .author(daemon),
             )
             .await?;
+        self.live
+            .replace(
+                &self.client,
+                SubscriptionId::new(SUB_CKB_RATES),
+                Filter::new()
+                    .kind(Kind::from(KIND_CKB_RATES))
+                    .author(daemon)
+                    .identifier(CKB_RATES_TAG),
+            )
+            .await?;
         Ok(())
     }
 
@@ -339,6 +361,8 @@ impl Pool {
             self.handle_order(event).await;
         } else if kind == KIND_FIBER_NODE {
             self.handle_fiber(event).await;
+        } else if kind == KIND_CKB_RATES {
+            self.handle_rates(event).await;
         } else if kind == KIND_TRADE_RECORD {
             self.handle_trade_record(event).await;
         } else if kind == KIND_CHAT {
@@ -355,7 +379,8 @@ impl Pool {
         if event.verify().is_err() {
             return;
         }
-        let Ok(plaintext) = nip44::decrypt(keys.secret_key(), &event.pubkey, event.content.as_str())
+        let Ok(plaintext) =
+            nip44::decrypt(keys.secret_key(), &event.pubkey, event.content.as_str())
         else {
             return;
         };
@@ -389,6 +414,19 @@ impl Pool {
             return;
         }
         let _ = self.fiber.send(FiberDto {
+            content_json: event.content.clone(),
+        });
+    }
+
+    async fn handle_rates(&self, event: Event) {
+        let daemon = *self.daemon.lock().await;
+        if event.pubkey != daemon || event.verify().is_err() {
+            return;
+        }
+        if event.tags.identifier().as_deref() != Some(CKB_RATES_TAG) {
+            return;
+        }
+        let _ = self.rates.send(RatesDto {
             content_json: event.content.clone(),
         });
     }
@@ -450,7 +488,8 @@ impl Pool {
         if event.verify().is_err() {
             return;
         }
-        let Ok(plaintext) = nip44::decrypt(keys.secret_key(), &event.pubkey, event.content.as_str())
+        let Ok(plaintext) =
+            nip44::decrypt(keys.secret_key(), &event.pubkey, event.content.as_str())
         else {
             return;
         };
@@ -472,7 +511,9 @@ fn spawn_notifications(pool: Arc<Pool>) {
                     ClientNotification::Event { event, .. } => {
                         pool.handle_event(*event).await;
                     }
-                    ClientNotification::Message { message, relay_url, .. } => {
+                    ClientNotification::Message {
+                        message, relay_url, ..
+                    } => {
                         let RelayMessage::Closed {
                             subscription_id, ..
                         } = message.as_ref()
@@ -481,7 +522,9 @@ fn spawn_notifications(pool: Arc<Pool>) {
                         };
                         if pool.live.contains(subscription_id).await {
                             warn!(%relay_url, %subscription_id, "subscription closed; repairing");
-                            pool.live.repair_relay(&pool.client, &relay_url.to_string()).await;
+                            pool.live
+                                .repair_relay(&pool.client, &relay_url.to_string())
+                                .await;
                         }
                     }
                     ClientNotification::Shutdown => {

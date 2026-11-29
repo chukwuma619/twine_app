@@ -1,6 +1,6 @@
 use anyhow::Result;
 
-use crate::events::{ChatDto, FiberDto, OrderDto, ReplyDto};
+use crate::events::{ChatDto, FiberDto, OrderDto, RatesDto, ReplyDto};
 
 pub async fn initialize(
     nsec: String,
@@ -82,6 +82,22 @@ pub fn listen_fiber() -> Result<FiberStream> {
 
 impl FiberStream {
     pub async fn next(&mut self) -> Option<FiberDto> {
+        recv(&mut self.rx).await
+    }
+}
+
+pub struct RatesStream {
+    rx: tokio::sync::broadcast::Receiver<RatesDto>,
+}
+
+pub fn listen_rates() -> Result<RatesStream> {
+    Ok(RatesStream {
+        rx: crate::pool::pool()?.rates(),
+    })
+}
+
+impl RatesStream {
+    pub async fn next(&mut self) -> Option<RatesDto> {
         recv(&mut self.rx).await
     }
 }

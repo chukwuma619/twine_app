@@ -106,6 +106,22 @@ class OrderDto {
           createdAtSecs == other.createdAtSecs;
 }
 
+class RatesDto {
+  final String contentJson;
+
+  const RatesDto({required this.contentJson});
+
+  @override
+  int get hashCode => contentJson.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is RatesDto &&
+          runtimeType == other.runtimeType &&
+          contentJson == other.contentJson;
+}
+
 class ReplyDto {
   final String envelopeJson;
   final PlatformInt64 createdAtSecs;

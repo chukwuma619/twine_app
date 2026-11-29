@@ -5,6 +5,7 @@ import 'package:twine_app/src/rust/api/push.dart' as rust_push;
 
 import 'account.dart';
 import 'chat.dart';
+import 'ckb_rates.dart';
 import 'envelope.dart';
 import 'fiber_node.dart';
 import 'nip44.dart';
@@ -16,6 +17,7 @@ abstract class TwineRelayBackend {
   Stream<DaemonReplyEvent> get replies;
   Stream<TwineOrder> get orders;
   Stream<FiberAnnouncement> get fiberNodes;
+  Stream<CkbRates> get ckbRates;
   Stream<ChatEvent> get chats;
 
   Future<List<String>> connect({
@@ -28,7 +30,10 @@ abstract class TwineRelayBackend {
 
   Future<void> sendAction(String envelopeJson);
 
-  Future<ChatEvent> sendChat({required String peerHex, required String bodyJson});
+  Future<ChatEvent> sendChat({
+    required String peerHex,
+    required String bodyJson,
+  });
 
   void watchTradeChat({
     required String accountPubkey,
@@ -46,6 +51,7 @@ class FakeRelayBackend implements TwineRelayBackend {
   final _replies = StreamController<DaemonReplyEvent>.broadcast();
   final _orders = StreamController<TwineOrder>.broadcast();
   final _fiber = StreamController<FiberAnnouncement>.broadcast();
+  final _rates = StreamController<CkbRates>.broadcast();
   final _chats = StreamController<ChatEvent>.broadcast();
   String? _nsec;
   List<String> _relays = const [];
@@ -58,6 +64,9 @@ class FakeRelayBackend implements TwineRelayBackend {
 
   @override
   Stream<FiberAnnouncement> get fiberNodes => _fiber.stream;
+
+  @override
+  Stream<CkbRates> get ckbRates => _rates.stream;
 
   @override
   Stream<ChatEvent> get chats => _chats.stream;
@@ -128,13 +137,17 @@ class FakeRelayBackend implements TwineRelayBackend {
   }
 
   @override
-  Future<void> setPushToken({required String url, required String token}) async {}
+  Future<void> setPushToken({
+    required String url,
+    required String token,
+  }) async {}
 }
 
 class FrbRelayBackend implements TwineRelayBackend {
   final _replies = StreamController<DaemonReplyEvent>.broadcast();
   final _orders = StreamController<TwineOrder>.broadcast();
   final _fiber = StreamController<FiberAnnouncement>.broadcast();
+  final _rates = StreamController<CkbRates>.broadcast();
   final _chats = StreamController<ChatEvent>.broadcast();
   var _pumping = false;
   List<String>? _chatAuthors;
@@ -150,6 +163,9 @@ class FrbRelayBackend implements TwineRelayBackend {
 
   @override
   Stream<FiberAnnouncement> get fiberNodes => _fiber.stream;
+
+  @override
+  Stream<CkbRates> get ckbRates => _rates.stream;
 
   @override
   Stream<ChatEvent> get chats => _chats.stream;
@@ -268,6 +284,7 @@ class FrbRelayBackend implements TwineRelayBackend {
     unawaited(_pumpReplies());
     unawaited(_pumpOrders());
     unawaited(_pumpFiber());
+    unawaited(_pumpRates());
     unawaited(_pumpChats());
   }
 
@@ -319,6 +336,18 @@ class FrbRelayBackend implements TwineRelayBackend {
         if (next == null) return;
         final announcement = FiberAnnouncement.fromContent(next.contentJson);
         if (announcement != null) _fiber.add(announcement);
+      }
+    });
+  }
+
+  Future<void> _pumpRates() async {
+    await _pump(() async {
+      final stream = await rust_nostr.listenRates();
+      while (true) {
+        final next = await stream.next();
+        if (next == null) return;
+        final rates = CkbRates.tryParse(next.contentJson);
+        if (rates != null) _rates.add(rates);
       }
     });
   }

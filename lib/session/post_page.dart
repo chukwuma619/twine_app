@@ -2,6 +2,7 @@ import 'package:currency_picker/currency_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../market/amount.dart';
+import '../nostr/ckb_rates.dart';
 import '../nostr/request.dart';
 import '../ui/twine_tokens.dart';
 
@@ -79,9 +80,10 @@ class _CurrencyField extends StatelessWidget {
 }
 
 class PostPage extends StatefulWidget {
-  const PostPage({super.key, required this.onSubmit});
+  const PostPage({super.key, required this.onSubmit, this.rates});
 
   final Future<String?> Function(NewOrderDraft draft) onSubmit;
+  final CkbRates? rates;
 
   @override
   State<PostPage> createState() => _PostPageState();
@@ -162,6 +164,7 @@ class _PostPageState extends State<PostPage> {
     final scheme = theme.colorScheme;
     final muted = TwineTokens.muted(theme);
     final suffixCurrency = _currency.isEmpty ? null : _currency;
+    final marketRate = widget.rates?.quote(_currency)?.line;
     final minFloor = _minFiatFloor;
     final totalFiat = _maxFiatCeiling;
     final minCkb = aboutCkb(_min.text, _price.text);
@@ -201,6 +204,10 @@ class _PostPageState extends State<PostPage> {
                           enabled: !_busy,
                           onPick: _pickCurrency,
                         ),
+                        if (marketRate != null) ...[
+                          const SizedBox(height: TwineTokens.xs),
+                          Text(marketRate, style: muted),
+                        ],
                         const SizedBox(height: TwineTokens.sm),
                         TextField(
                           controller: _price,
