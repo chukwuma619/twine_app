@@ -160,7 +160,7 @@ class WaitingFiat {
     this.buyerNostr,
     this.payBy,
     this.releaseBy,
-    this.paymentDetails = '',
+    this.paymentMethod = '',
   });
 
   final String fiatAmount;
@@ -170,7 +170,7 @@ class WaitingFiat {
   final String? buyerNostr;
   final DateTime? payBy;
   final DateTime? releaseBy;
-  final String paymentDetails;
+  final String paymentMethod;
 
   static WaitingFiat? tryParse(Object? payload) {
     final map = _map(payload);
@@ -190,7 +190,7 @@ class WaitingFiat {
       buyerNostr: parties?.$2,
       payBy: unixSeconds(map['pay_by']),
       releaseBy: unixSeconds(map['release_by']),
-      paymentDetails: _text(map, 'payment_details') ?? '',
+      paymentMethod: _text(map, 'payment_method') ?? '',
     );
   }
 }
@@ -257,7 +257,7 @@ class TradeSnapshot {
     this.payBy,
     this.releaseBy,
     this.outcome,
-    this.paymentDetails = '',
+    this.paymentMethod = '',
   });
 
   final String tradeId;
@@ -276,7 +276,7 @@ class TradeSnapshot {
   final DateTime? payBy;
   final DateTime? releaseBy;
   final String? outcome;
-  final String paymentDetails;
+  final String paymentMethod;
 
   static TradeSnapshot? tryParse(Object? value) {
     final map = _map(value);
@@ -316,7 +316,7 @@ class TradeSnapshot {
       payBy: unixSeconds(map['pay_by']),
       releaseBy: unixSeconds(map['release_by']),
       outcome: _text(map, 'outcome'),
-      paymentDetails: _text(map, 'payment_details') ?? '',
+      paymentMethod: _text(map, 'payment_method') ?? '',
     );
   }
 }

@@ -25,7 +25,7 @@ class TwineTrade {
     this.solver,
     this.solverWindowSecs,
     this.record,
-    this.paymentDetails,
+    this.paymentMethod,
     this.lockShannons,
     this.routingBudgetShannons,
   });
@@ -63,8 +63,8 @@ class TwineTrade {
   /// Public outcome: `settled`, `fiat-owed`, `buyer-unpaid`, or `unresolved`.
   final String? record;
 
-  /// Account from the post. Fixed for this trade.
-  final String? paymentDetails;
+  /// Method label from the post. Public.
+  final String? paymentMethod;
 
   /// Shannons the hold invoice locks, including the routing budget.
   final String? lockShannons;
@@ -98,7 +98,7 @@ class TwineTrade {
     int? solverWindowSecs,
     String? record,
     bool keepRecord = true,
-    String? paymentDetails,
+    String? paymentMethod,
     String? lockShannons,
     String? routingBudgetShannons,
     bool keepClocks = true,
@@ -130,9 +130,10 @@ class TwineTrade {
       solver: solver ?? this.solver,
       solverWindowSecs: solverWindowSecs ?? this.solverWindowSecs,
       record: keepRecord ? (record ?? this.record) : record,
-      paymentDetails: paymentDetails ?? this.paymentDetails,
+      paymentMethod: paymentMethod ?? this.paymentMethod,
       lockShannons: lockShannons ?? this.lockShannons,
-      routingBudgetShannons: routingBudgetShannons ?? this.routingBudgetShannons,
+      routingBudgetShannons:
+          routingBudgetShannons ?? this.routingBudgetShannons,
     );
   }
 
@@ -160,7 +161,7 @@ class TwineTrade {
       'solver': solver,
       'solver_window_secs': solverWindowSecs,
       'record': record,
-      'payment_details': paymentDetails,
+      'payment_method': paymentMethod,
       'lock_shannons': lockShannons,
       'routing_budget_shannons': routingBudgetShannons,
     };
@@ -197,7 +198,7 @@ class TwineTrade {
       solver: _optional(map, 'solver'),
       solverWindowSecs: _whole(map['solver_window_secs']),
       record: _optional(map, 'record'),
-      paymentDetails: _optional(map, 'payment_details'),
+      paymentMethod: _optional(map, 'payment_method'),
       lockShannons: _optional(map, 'lock_shannons'),
       routingBudgetShannons: _optional(map, 'routing_budget_shannons'),
     );

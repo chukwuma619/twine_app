@@ -15,6 +15,7 @@ void main() {
     expect(order?.fiatCurrency, 'NGN');
     expect(order?.holdHours, 36);
     expect(order?.status, PostStatus.open);
+    expect(order?.paymentMethod, '');
     expect(order?.reservedCkb, '1');
     expect(order?.updatedAt, DateTime.utc(2026, 10, 6));
   });
@@ -55,6 +56,20 @@ void main() {
       ),
       isNull,
     );
+  });
+
+  test('the payment method is on the public order and the account is not required', () {
+    final raw = jsonDecode(_body('order-1')) as Map<String, Object?>;
+    raw['payment_method'] = 'Bank transfer';
+    raw['payment_details'] = '0123456789';
+    final order = TwineOrder.fromVerified(
+      content: jsonEncode(raw),
+      identifier: 'order-1',
+      updatedAt: DateTime.utc(2026, 10, 6),
+    );
+    expect(order?.paymentMethod, 'Bank transfer');
+    expect(order?.toJson().containsKey('payment_details'), isFalse);
+    expect(order?.toJson()['payment_method'], 'Bank transfer');
   });
 }
 

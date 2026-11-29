@@ -195,9 +195,6 @@ class TwineMarket extends ChangeNotifier {
     if (sideOn(trade, accountPubkey, order) != TradeSide.buyer) {
       return 'The buyer marks the payment as sent.';
     }
-    if ((trade.paymentDetails?.trim() ?? '').isEmpty) {
-      return 'This post has no payment details.';
-    }
     if (book.paymentProof(tradeId) == null) {
       final receipt = image?.trim();
       if (receipt == null || receipt.isEmpty) return 'Attach the receipt.';
@@ -466,6 +463,7 @@ class TwineMarket extends ChangeNotifier {
       pricePerCkb: draft.pricePerCkb.trim(),
       min: draft.min.trim(),
       max: draft.max.trim(),
+      paymentMethod: draft.paymentMethod.trim(),
       holdHours: 48,
       updatedAt: DateTime.now().toUtc(),
     );

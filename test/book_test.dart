@@ -476,6 +476,75 @@ void main() {
       'unresolved',
     );
   });
+
+  test('the method stays on the trade through fiat and a reload', () {
+    final book = TwineBook();
+    book.applyReply(_pay(), DateTime.utc(2026, 10, 6, 1));
+    book.applyReply(
+      const TwineEnvelope(
+        action: 'trades',
+        payload: {
+          'trades': [
+            {
+              'trade_id': 'trade-1',
+              'order_id': 'order-1',
+              'state': 'awaiting-route',
+              'seller_nostr': 'seller',
+              'buyer_nostr': 'buyer',
+              'fiat_amount': '2500',
+              'fiat_currency': 'NGN',
+              'amount_shannons': '100000000',
+              'payment_method': 'Bank transfer',
+            },
+          ],
+        },
+      ),
+      DateTime.utc(2026, 10, 6, 2),
+    );
+    expect(book.trade('trade-1')?.paymentMethod, 'Bank transfer');
+
+    book.applyReply(
+      const TwineEnvelope(
+        action: 'waiting-fiat',
+        tradeId: 'trade-1',
+        payload: {
+          'fiat_amount': '2500',
+          'fiat_currency': 'NGN',
+          'reference': 'trade-1',
+          'payment_method': 'Bank transfer',
+        },
+      ),
+      DateTime.utc(2026, 10, 6, 3),
+    );
+    expect(book.trade('trade-1')?.paymentMethod, 'Bank transfer');
+
+    book.applyReply(
+      const TwineEnvelope(
+        action: 'trades',
+        payload: {
+          'trades': [
+            {
+              'trade_id': 'trade-1',
+              'order_id': 'order-1',
+              'state': 'waiting-fiat',
+              'seller_nostr': 'seller',
+              'buyer_nostr': 'buyer',
+              'fiat_amount': '2500',
+              'fiat_currency': 'NGN',
+              'amount_shannons': '100000000',
+              'payment_method': 'Bank transfer',
+            },
+          ],
+        },
+      ),
+      DateTime.utc(2026, 10, 6, 4),
+    );
+    expect(book.trade('trade-1')?.paymentMethod, 'Bank transfer');
+    expect(
+      TwineBook.fromJson(book.toJson())?.trade('trade-1')?.paymentMethod,
+      'Bank transfer',
+    );
+  });
 }
 
 TwineOrder _order({

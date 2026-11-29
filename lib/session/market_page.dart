@@ -524,6 +524,10 @@ class _PostCard extends StatelessWidget {
               '${order.min}–${order.max} ${order.fiatCurrency}',
               style: muted,
             ),
+            if (order.paymentMethod.isNotEmpty) ...[
+              const SizedBox(height: TwineTokens.xxs),
+              Text(order.paymentMethod, style: muted),
+            ],
             if (order.hasReserved) ...[
               const SizedBox(height: TwineTokens.xxs),
               Text('${order.reservedCkb} CKB reserved', style: muted),

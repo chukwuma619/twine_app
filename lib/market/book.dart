@@ -277,9 +277,9 @@ class TwineBook {
         solver: base.solver,
         solverWindowSecs: base.solverWindowSecs,
         record: snapshot.outcome ?? base.record,
-        paymentDetails: snapshot.paymentDetails.isEmpty
-            ? base.paymentDetails
-            : snapshot.paymentDetails,
+        paymentMethod: snapshot.paymentMethod.isEmpty
+            ? base.paymentMethod
+            : snapshot.paymentMethod,
         lockShannons: base.lockShannons,
         routingBudgetShannons: base.routingBudgetShannons,
       ),
@@ -413,9 +413,9 @@ class TwineBook {
         invoiceBy: need?.submitBy ?? base.invoiceBy,
         solver: solver ?? base.solver,
         record: base.record,
-        paymentDetails: (fiat?.paymentDetails.isNotEmpty ?? false)
-            ? fiat!.paymentDetails
-            : base.paymentDetails,
+        paymentMethod: (fiat?.paymentMethod.isNotEmpty ?? false)
+            ? fiat!.paymentMethod
+            : base.paymentMethod,
         lockShannons: pay?.lockShannons ?? base.lockShannons,
         routingBudgetShannons:
             pay?.routingBudgetShannons ?? base.routingBudgetShannons,

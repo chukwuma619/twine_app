@@ -17,6 +17,7 @@ import '../market/role.dart';
 import '../market/steps.dart';
 import '../market/trade.dart';
 import '../nostr/keys.dart';
+import '../nostr/order.dart';
 import '../ui/twine_tokens.dart';
 import 'market.dart';
 import 'notice_bar.dart';
@@ -166,6 +167,7 @@ class _TradePageState extends State<TradePage> {
           actions: actions,
           proof: proof,
           waitingFiat: waitingFiat,
+          paymentMethod: _methodLabel(trade, order),
         );
         final controls = _controls(
           trade: trade,
@@ -419,12 +421,19 @@ class _TradePageState extends State<TradePage> {
     );
   }
 
+  String _methodLabel(TwineTrade trade, TwineOrder? order) {
+    final onTrade = trade.paymentMethod?.trim() ?? '';
+    if (onTrade.isNotEmpty) return onTrade;
+    return order?.paymentMethod.trim() ?? '';
+  }
+
   Widget? _reading({
     required TwineTrade trade,
     required TradeSide? side,
     required TradeActions actions,
     required TradeNote? proof,
     required bool waitingFiat,
+    required String paymentMethod,
   }) {
     final children = <Widget>[];
     final theme = Theme.of(context);
@@ -433,12 +442,25 @@ class _TradePageState extends State<TradePage> {
       children.add(child);
     }
 
-    final posted = trade.paymentDetails?.trim() ?? '';
-    if (posted.isNotEmpty) {
-      add(const Text('Pay this account. It was fixed when the post was created.'));
-      add(SelectableText(posted));
-    } else if (waitingFiat) {
-      add(const Text('This post has no payment details.'));
+    if (waitingFiat) {
+      add(
+        Text(
+          paymentMethod.isEmpty
+              ? 'Pay the account the seller sends in this chat.'
+              : 'Pay by $paymentMethod. The account is in this chat.',
+        ),
+      );
+    } else if (side == TradeSide.seller &&
+        trade.phase == TradePhase.waitingFiat) {
+      add(
+        Text(
+          paymentMethod.isEmpty
+              ? 'Send the buyer the account in this chat.'
+              : 'Send the buyer the account for $paymentMethod in this chat.',
+        ),
+      );
+    } else if (paymentMethod.isNotEmpty) {
+      add(Text('Paid by $paymentMethod.'));
     }
     if (trade.payoutFailure != null) {
       add(
@@ -479,7 +501,7 @@ class _TradePageState extends State<TradePage> {
         trade.phase == TradePhase.waitingHold) {
       add(
         const Text(
-          'When the seller locks the CKB, the payment details from the post are shown here.',
+          'When the seller locks the CKB, they send the account in this chat.',
         ),
       );
     } else if (side == null && trade.phase == TradePhase.waitingHold) {
@@ -531,7 +553,7 @@ class _TradePageState extends State<TradePage> {
         ),
       );
     }
-    if (waitingFiat && (trade.paymentDetails?.trim().isNotEmpty ?? false)) {
+    if (waitingFiat) {
       add(_primary("I've paid", _Work.paid, () => _paid(trade, proof != null)));
     } else if (actions.sendFiat && trade.phase != TradePhase.waitingFiat) {
       add(_invoiceField(trade));
@@ -1053,7 +1075,6 @@ class _TradePageState extends State<TradePage> {
 
   Future<void> _paid(TwineTrade trade, bool hasProof) async {
     if (_busy != null || widget.market.sending) return;
-    if ((trade.paymentDetails?.trim() ?? '').isEmpty) return;
     final paid = await showModalBottomSheet<_PaidInput>(
       context: context,
       isScrollControlled: true,
@@ -2445,7 +2466,7 @@ List<String> _timing(TwineTrade trade, TradeSide? side, DateTime now) {
     }
   } else if (trade.phase == TradePhase.awaitingRoute) {
     lines.add(
-      'The CKB is locked. The payout invoice has no route yet, so the payment details stay hidden.',
+      'The CKB is locked. The payout invoice has no route yet, so fiat stays closed.',
     );
   } else if (trade.phase == TradePhase.waitingHold) {
     if (side == TradeSide.seller) {

@@ -94,7 +94,7 @@ class _PostPageState extends State<PostPage> {
   late final TextEditingController _price;
   late final TextEditingController _min;
   late final TextEditingController _max;
-  late final TextEditingController _details;
+  late final TextEditingController _method;
   late String _currency;
   bool _busy = false;
   String? _error;
@@ -106,7 +106,7 @@ class _PostPageState extends State<PostPage> {
     _price = TextEditingController()..addListener(_onChanged);
     _min = TextEditingController()..addListener(_onChanged);
     _max = TextEditingController()..addListener(_onChanged);
-    _details = TextEditingController()..addListener(_onChanged);
+    _method = TextEditingController()..addListener(_onChanged);
     _currency = 'NGN';
   }
 
@@ -131,7 +131,7 @@ class _PostPageState extends State<PostPage> {
     _max
       ..removeListener(_onChanged)
       ..dispose();
-    _details
+    _method
       ..removeListener(_onChanged)
       ..dispose();
     super.dispose();
@@ -299,26 +299,25 @@ class _PostPageState extends State<PostPage> {
                                 _max,
                                 'Maximum',
                                 helper: maxCkb == null ? null : '≈ $maxCkb CKB',
-                                action: TextInputAction.done,
-                                onSubmitted: (_) {
-                                  if (!_busy) _submit();
-                                },
+                                action: TextInputAction.next,
                               ),
                             ),
                           ],
                         ),
                         const SizedBox(height: TwineTokens.sm),
                         TextField(
-                          controller: _details,
+                          controller: _method,
                           enabled: !_busy,
-                          minLines: 2,
-                          maxLines: 4,
                           textCapitalization: TextCapitalization.sentences,
+                          textInputAction: TextInputAction.done,
+                          onSubmitted: (_) {
+                            if (!_busy) _submit();
+                          },
                           decoration: TwineTokens.field(
                             theme,
-                            label: 'Payment details',
+                            label: 'Payment method',
                             helper:
-                                'The account the buyer pays. It stays fixed for every trade on this post.',
+                                'Shown on the book. You send the account in the trade chat.',
                           ),
                         ),
                         const SizedBox(height: TwineTokens.xs),
@@ -416,7 +415,7 @@ class _PostPageState extends State<PostPage> {
       pricePerCkb: _price.text,
       min: _min.text,
       max: _max.text,
-      paymentDetails: _details.text,
+      paymentMethod: _method.text,
     );
     final invalid = draft.validate();
     if (invalid != null) {
@@ -447,6 +446,7 @@ class _PostPageState extends State<PostPage> {
     final price = _price.text.trim();
     final low = _min.text.trim();
     final high = _max.text.trim();
+    final method = _method.text.trim();
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) {
@@ -454,7 +454,8 @@ class _PostPageState extends State<PostPage> {
           title: const Text('Post this offer?'),
           content: Text(
             '$offered CKB at $price $currency per CKB.\n'
-            'Trades from $low to $high $currency.\n\n'
+            'Trades from $low to $high $currency.\n'
+            'Paid by $method.\n\n'
             'You lock the CKB in your Fiber wallet when someone takes it.',
           ),
           actions: [

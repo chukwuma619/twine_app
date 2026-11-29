@@ -83,7 +83,9 @@ class _TakePageState extends State<TakePage> {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             Text(
-                              'You pay by mobile transfer after the seller locks.',
+                              order.paymentMethod.isEmpty
+                                  ? 'You pay the seller after they lock the CKB. They send the account in the trade chat.'
+                                  : 'You pay by ${order.paymentMethod} after the seller locks the CKB. They send the account in the trade chat.',
                               style: theme.textTheme.titleMedium,
                             ),
                             const SizedBox(height: TwineTokens.sm),

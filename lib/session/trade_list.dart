@@ -152,9 +152,6 @@ class _TradeListState extends State<TradeList> {
                     },
                     itemBuilder: (context, index) {
                       final row = shown[index];
-                      final hasPaymentDetails =
-                          (row.trade.paymentDetails?.trim().isNotEmpty ??
-                          false);
                       return _TradeTile(
                         row: row,
                         now: now,
@@ -162,7 +159,6 @@ class _TradeListState extends State<TradeList> {
                           row.trade,
                           row.side,
                           widget.solverAvailable,
-                          hasPaymentDetails: hasPaymentDetails,
                         ),
                         preview: _lastLine(market, row.trade.id),
                         onTap: () => _open(context, row.trade.id),
@@ -579,17 +575,8 @@ _LinePreview? _preview(TradeNote note, bool incoming) {
   }
 }
 
-bool _yourMove(
-  TwineTrade trade,
-  TradeSide? side,
-  bool? solverAvailable, {
-  required bool hasPaymentDetails,
-}) {
-  if (trade.phase == TradePhase.waitingFiat) {
-    if (side == TradeSide.seller) return false;
-    if (side == TradeSide.buyer) return hasPaymentDetails;
-    return false;
-  }
+bool _yourMove(TwineTrade trade, TradeSide? side, bool? solverAvailable) {
+  if (trade.phase == TradePhase.waitingFiat) return side == TradeSide.buyer;
   final actions = TradeActions.of(
     phase: trade.phase,
     side: side,

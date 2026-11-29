@@ -41,7 +41,7 @@ void main() {
     final market = _market(
       pubkey: 'taker',
       orders: [
-        _order(maker: 'maker'),
+        _order(maker: 'maker', paymentMethod: 'Bank transfer'),
         _order(id: 'mine', maker: 'taker'),
       ],
     );
@@ -65,7 +65,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Buy CKB'), findsWidgets);
     expect(
-      find.text('You pay by mobile transfer after the seller locks.'),
+      find.text(
+        'You pay by Bank transfer after the seller locks the CKB. They send the account in the trade chat.',
+      ),
       findsOneWidget,
     );
     expect(find.text('Fiat amount'), findsOneWidget);
@@ -184,7 +186,7 @@ void main() {
     expect(find.text('Waiting for the seller'), findsOneWidget);
     expect(
       find.text(
-        'When the seller locks the CKB, the payment details from the post are shown here.',
+        'When the seller locks the CKB, they send the account in this chat.',
       ),
       findsOneWidget,
     );
@@ -192,7 +194,7 @@ void main() {
     expect(find.text('Cancel trade'), findsOneWidget);
   });
 
-  testWidgets('the seller shares an account and the buyer waits for it', (
+  testWidgets('the seller sends the account in chat and the buyer can pay', (
     tester,
   ) async {
     final order = _order(maker: 'seller');
@@ -223,6 +225,10 @@ void main() {
       ),
     );
     expect(find.text('Waiting for the buyer to pay'), findsOneWidget);
+    expect(
+      find.text('Send the buyer the account in this chat.'),
+      findsOneWidget,
+    );
     expect(find.text('Send'), findsNothing);
     expect(find.text("I've paid"), findsNothing);
 
@@ -239,14 +245,15 @@ void main() {
       ),
     );
     expect(find.text('Pay the seller'), findsOneWidget);
-    expect(find.text('This post has no payment details.'), findsOneWidget);
+    expect(
+      find.text('Pay the account the seller sends in this chat.'),
+      findsOneWidget,
+    );
     expect(find.text('Pay 2500 NGN.'), findsOneWidget);
-    expect(find.text("I've paid"), findsNothing);
+    expect(find.text("I've paid"), findsOneWidget);
   });
 
-  testWidgets('the buyer pays the account stored on the post', (
-    tester,
-  ) async {
+  testWidgets('the buyer marks the payment from the chat', (tester) async {
     final order = _order(maker: 'seller');
     final market = _market(
       pubkey: 'buyer',
@@ -262,7 +269,6 @@ void main() {
           reference: 'trade-1',
           sellerNostr: 'seller',
           buyerNostr: 'buyer',
-          paymentDetails: 'GTBank\nAda Lovelace\n0123456789',
         ),
       ],
     );
@@ -273,10 +279,8 @@ void main() {
       ),
     );
 
-    expect(find.textContaining('0123456789'), findsOneWidget);
-    expect(find.textContaining('Ada Lovelace'), findsOneWidget);
     expect(
-      find.text('Pay this account. It was fixed when the post was created.'),
+      find.text('Pay the account the seller sends in this chat.'),
       findsOneWidget,
     );
     expect(find.text('Pay here'), findsNothing);
@@ -351,10 +355,10 @@ void main() {
     await tester.ensureVisible(find.text('Post'));
     await tester.tap(find.text('Post'));
     await tester.pump();
-    expect(find.text('Write the payment details.'), findsOneWidget);
+    expect(find.text('Name the payment method.'), findsOneWidget);
     expect(sent, isNull);
 
-    await tester.enterText(_field('Payment details'), 'Access Bank 0123456789');
+    await tester.enterText(_field('Payment method'), 'Bank transfer');
     await tester.ensureVisible(find.text('Post'));
     await tester.tap(find.text('Post'));
     await tester.pumpAndSettle();
@@ -364,7 +368,7 @@ void main() {
     expect(sent?.fiatCurrency, 'NGN');
     expect(sent?.min, '150000');
     expect(sent?.max, '300000');
-    expect(sent?.paymentDetails, 'Access Bank 0123456789');
+    expect(sent?.paymentMethod, 'Bank transfer');
     expect(find.text('Open'), findsOneWidget);
   });
 
@@ -586,6 +590,7 @@ void main() {
     );
 
     expect(find.text('Waiting for payment methods.'), findsNothing);
+    expect(find.text('Payment method'), findsOneWidget);
     expect(find.text('NGN · Nigeria Naira'), findsOneWidget);
     final button = tester.widget<FilledButton>(
       find.widgetWithText(FilledButton, 'Post'),
@@ -782,7 +787,7 @@ void main() {
   });
 
   testWidgets(
-    'the posted account stays fixed and the buyer can attach a receipt',
+    'the seller is told to send the account and the buyer can attach a receipt',
     (tester) async {
       final order = _order(maker: 'seller');
       final sellerMarket = _market(
@@ -799,7 +804,6 @@ void main() {
             reference: 'trade-1',
             sellerNostr: 'seller',
             buyerNostr: 'buyer',
-            paymentDetails: 'GTBank\n0123456789',
           ),
         ],
       );
@@ -810,7 +814,10 @@ void main() {
         ),
       );
 
-      expect(find.textContaining('0123456789'), findsOneWidget);
+      expect(
+        find.text('Send the buyer the account in this chat.'),
+        findsOneWidget,
+      );
       expect(find.text('Update payment details'), findsNothing);
       expect(find.text('Send'), findsNothing);
 
@@ -876,6 +883,7 @@ TwineOrder _order({
   String maker = 'maker',
   PostStatus status = PostStatus.open,
   String available = '10',
+  String paymentMethod = '',
 }) {
   return TwineOrder(
     orderId: id,
@@ -889,6 +897,7 @@ TwineOrder _order({
     holdHours: 36,
     updatedAt: DateTime.utc(2026, 10, 6),
     status: status,
+    paymentMethod: paymentMethod,
   );
 }
 

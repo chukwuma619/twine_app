@@ -39,6 +39,7 @@ class TwineOrder {
     required this.updatedAt,
     this.status = PostStatus.open,
     this.reservedCkb,
+    this.paymentMethod = '',
   });
 
   final String orderId;
@@ -53,6 +54,9 @@ class TwineOrder {
   final DateTime updatedAt;
   final PostStatus status;
   final String? reservedCkb;
+
+  /// How the buyer pays. On the public book. Empty on an older post.
+  final String paymentMethod;
 
   bool get hasReserved {
     final value = double.tryParse(reservedCkb ?? '');
@@ -74,6 +78,7 @@ class TwineOrder {
       updatedAt: updatedAt,
       status: status ?? this.status,
       reservedCkb: reservedCkb ?? this.reservedCkb,
+      paymentMethod: paymentMethod,
     );
   }
 
@@ -140,6 +145,7 @@ class TwineOrder {
       updatedAt: updatedAt,
       status: status,
       reservedCkb: _text(map, 'reserved_ckb'),
+      paymentMethod: _text(map, 'payment_method') ?? '',
     );
   }
 
@@ -157,6 +163,7 @@ class TwineOrder {
       'status': status.wire,
       'updated_at': updatedAt.toIso8601String(),
       'reserved_ckb': reservedCkb,
+      if (paymentMethod.isNotEmpty) 'payment_method': paymentMethod,
     };
   }
 
@@ -189,4 +196,3 @@ int? _hours(Object? value) {
   }
   return null;
 }
-
