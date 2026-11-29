@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'account.dart';
 import 'chat.dart';
+import 'ckb_rates.dart';
 import 'daemon.dart';
 import 'envelope.dart';
 import 'fiber_node.dart';
@@ -30,6 +31,7 @@ class TwineNostr {
     _repliesSub = _backend.replies.listen(_replies.add, onError: (_) {});
     _ordersSub = _backend.orders.listen(_orders.add, onError: (_) {});
     _fiberSub = _backend.fiberNodes.listen(_fiberNodes.add, onError: (_) {});
+    _ratesSub = _backend.ckbRates.listen(_ckbRates.add, onError: (_) {});
     _chatsSub = _backend.chats.listen(_chats.add, onError: (_) {});
   }
 
@@ -44,25 +46,25 @@ class TwineNostr {
   final _replies = StreamController<DaemonReplyEvent>.broadcast();
   final _orders = StreamController<TwineOrder>.broadcast();
   final _fiberNodes = StreamController<FiberAnnouncement>.broadcast();
+  final _ckbRates = StreamController<CkbRates>.broadcast();
   final _chats = StreamController<ChatEvent>.broadcast();
   StreamSubscription<DaemonReplyEvent>? _repliesSub;
   StreamSubscription<TwineOrder>? _ordersSub;
   StreamSubscription<FiberAnnouncement>? _fiberSub;
+  StreamSubscription<CkbRates>? _ratesSub;
   StreamSubscription<ChatEvent>? _chatsSub;
 
   Stream<DaemonReplyEvent> get replies => _replies.stream;
   Stream<TwineOrder> get orders => _orders.stream;
   Stream<FiberAnnouncement> get fiberNodes => _fiberNodes.stream;
+  Stream<CkbRates> get ckbRates => _ckbRates.stream;
   Stream<ChatEvent> get chats => _chats.stream;
 
   Future<void> send(TwineEnvelope envelope) async {
     await _backend.sendAction(envelope.encode());
   }
 
-  Future<ChatEvent> sendChat({
-    required String peer,
-    required ChatBody body,
-  }) {
+  Future<ChatEvent> sendChat({required String peer, required ChatBody body}) {
     return _backend.sendChat(peerHex: peer, bodyJson: body.encode());
   }
 
@@ -130,10 +132,12 @@ class TwineNostr {
     _repliesSub?.cancel();
     _ordersSub?.cancel();
     _fiberSub?.cancel();
+    _ratesSub?.cancel();
     _chatsSub?.cancel();
     unawaited(_replies.close());
     unawaited(_orders.close());
     unawaited(_fiberNodes.close());
+    unawaited(_ckbRates.close());
     unawaited(_chats.close());
   }
 }

@@ -56,6 +56,9 @@ Future<OrderStream> listenOrders() =>
 Future<FiberStream> listenFiber() =>
     RustLib.instance.api.crateApiNostrListenFiber();
 
+Future<RatesStream> listenRates() =>
+    RustLib.instance.api.crateApiNostrListenRates();
+
 Future<ChatStream> listenChats() =>
     RustLib.instance.api.crateApiNostrListenChats();
 
@@ -72,6 +75,11 @@ abstract class FiberStream implements RustOpaqueInterface {
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<OrderStream>>
 abstract class OrderStream implements RustOpaqueInterface {
   Future<OrderDto?> next();
+}
+
+// Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<RatesStream>>
+abstract class RatesStream implements RustOpaqueInterface {
+  Future<RatesDto?> next();
 }
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ReplyStream>>

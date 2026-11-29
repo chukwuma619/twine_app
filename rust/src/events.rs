@@ -17,6 +17,11 @@ pub struct FiberDto {
 }
 
 #[derive(Clone, Debug)]
+pub struct RatesDto {
+    pub content_json: String,
+}
+
+#[derive(Clone, Debug)]
 pub struct ChatDto {
     pub id: String,
     pub author: String,
