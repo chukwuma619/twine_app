@@ -15,7 +15,7 @@ use base64::engine::general_purpose::STANDARD;
 use base64::Engine as _;
 use futures_util::StreamExt;
 use nostr_sdk::prelude::{EventBuilder, FinalizeEvent, Keys, Kind, Tag, Timestamp};
-use sha2::{Digest, Sha256};
+use sha2::Sha256;
 use tracing::warn;
 
 use crate::events::ReceiptUpload;
@@ -306,7 +306,7 @@ fn upload_auth(sha256: &str) -> Result<String> {
 }
 
 fn sha256_hex(bytes: &[u8]) -> String {
-    hex::encode(Sha256::digest(bytes))
+    hex::encode(<Sha256 as sha2::Digest>::digest(bytes))
 }
 
 fn http() -> Result<reqwest::Client> {
@@ -566,8 +566,8 @@ mod tests {
     async fn a_download_must_match_its_hash() {
         let blob = b"ciphertext-0123456789abcdef!!".to_vec();
         let sha = sha256_hex(&blob);
-        let body = blob.clone();
-        let server = serve(move |_: &Hit| (200, body.clone()));
+        let served = Arc::new(blob.clone());
+        let server = serve(move |_: &Hit| (200, served.as_slice().to_vec()));
         let url = format!("{}/{sha}", server.base);
         assert_eq!(fetch_blob(&url, &sha, false).await.unwrap(), blob);
         let other = sha256_hex(b"something else");
