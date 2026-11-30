@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:twine_app/src/rust/api/nostr.dart' as rust_nostr;
 import 'package:twine_app/src/rust/api/push.dart' as rust_push;
 
+import '../market/chat.dart';
 import 'account.dart';
 import 'chat.dart';
 import 'ckb_rates.dart';
@@ -35,6 +37,18 @@ abstract class TwineRelayBackend {
     required String bodyJson,
   });
 
+  Future<StoredReceipt> uploadReceipt({
+    required String peerHex,
+    required String tradeId,
+    required Uint8List jpeg,
+  });
+
+  Future<Uint8List> downloadReceipt({
+    required String peerHex,
+    required String tradeId,
+    required List<String> urls,
+  });
+
   void watchTradeChat({
     required String accountPubkey,
     required List<String> authors,
@@ -55,6 +69,7 @@ class FakeRelayBackend implements TwineRelayBackend {
   final _chats = StreamController<ChatEvent>.broadcast();
   String? _nsec;
   List<String> _relays = const [];
+  final Map<String, Uint8List> _receipts = {};
 
   @override
   Stream<DaemonReplyEvent> get replies => _replies.stream;
@@ -114,6 +129,40 @@ class FakeRelayBackend implements TwineRelayBackend {
       createdAt: DateTime.now().toUtc(),
       body: body,
     );
+  }
+
+  @override
+  Future<StoredReceipt> uploadReceipt({
+    required String peerHex,
+    required String tradeId,
+    required Uint8List jpeg,
+  }) async {
+    if (peerHex.trim().isEmpty || tradeId.trim().isEmpty || jpeg.isEmpty) {
+      throw TwineRelayException('That picture could not be sent.');
+    }
+    final hash = _receiptToken(jpeg);
+    _receipts[hash] = Uint8List.fromList(jpeg);
+    return StoredReceipt(
+      urls: ['https://cdn.hzrd149.com/$hash', 'https://nostr.download/$hash'],
+      sha256: hash,
+    );
+  }
+
+  @override
+  Future<Uint8List> downloadReceipt({
+    required String peerHex,
+    required String tradeId,
+    required List<String> urls,
+  }) async {
+    if (peerHex.trim().isEmpty || tradeId.trim().isEmpty) {
+      throw TwineRelayException('The receipt could not be opened.');
+    }
+    for (final url in urls) {
+      final part = receiptUrl(url);
+      final bytes = part == null ? null : _receipts[part.hash];
+      if (bytes != null) return bytes;
+    }
+    throw TwineRelayException('The receipt could not be opened.');
   }
 
   @override
@@ -225,6 +274,41 @@ class FrbRelayBackend implements TwineRelayBackend {
       return event;
     } catch (error) {
       if (error is TwineRelayException) rethrow;
+      throw TwineRelayException(error.toString());
+    }
+  }
+
+  @override
+  Future<StoredReceipt> uploadReceipt({
+    required String peerHex,
+    required String tradeId,
+    required Uint8List jpeg,
+  }) async {
+    try {
+      final uploaded = await rust_nostr.uploadReceipt(
+        peerHex: peerHex,
+        tradeId: tradeId,
+        jpeg: jpeg,
+      );
+      return StoredReceipt(urls: uploaded.urls, sha256: uploaded.sha256);
+    } catch (error) {
+      throw TwineRelayException(error.toString());
+    }
+  }
+
+  @override
+  Future<Uint8List> downloadReceipt({
+    required String peerHex,
+    required String tradeId,
+    required List<String> urls,
+  }) async {
+    try {
+      return await rust_nostr.downloadReceipt(
+        peerHex: peerHex,
+        tradeId: tradeId,
+        urls: urls,
+      );
+    } catch (error) {
       throw TwineRelayException(error.toString());
     }
   }
@@ -373,4 +457,12 @@ class FrbRelayBackend implements TwineRelayBackend {
       await Future<void>.delayed(const Duration(seconds: 1));
     }
   }
+}
+
+String _receiptToken(Uint8List bytes) {
+  final codes = List<int>.filled(32, 0);
+  for (var i = 0; i < bytes.length; i++) {
+    codes[i % 32] = (codes[i % 32] + bytes[i] + i) & 0xff;
+  }
+  return codes.map((byte) => byte.toRadixString(16).padLeft(2, '0')).join();
 }

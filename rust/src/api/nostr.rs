@@ -1,6 +1,6 @@
 use anyhow::Result;
 
-use crate::events::{ChatDto, FiberDto, OrderDto, RatesDto, ReplyDto};
+use crate::events::{ChatDto, FiberDto, OrderDto, RatesDto, ReceiptUpload, ReplyDto};
 
 pub async fn initialize(
     nsec: String,
@@ -20,6 +20,22 @@ pub async fn send_action(envelope_json: String) -> Result<()> {
 
 pub async fn send_chat(peer_hex: String, body_json: String) -> Result<ChatDto> {
     crate::pool::send_chat(peer_hex, body_json).await
+}
+
+pub async fn upload_receipt(
+    peer_hex: String,
+    trade_id: String,
+    jpeg: Vec<u8>,
+) -> Result<ReceiptUpload> {
+    crate::pool::upload_receipt(peer_hex, trade_id, jpeg).await
+}
+
+pub async fn download_receipt(
+    peer_hex: String,
+    trade_id: String,
+    urls: Vec<String>,
+) -> Result<Vec<u8>> {
+    crate::pool::download_receipt(peer_hex, trade_id, urls).await
 }
 
 pub async fn watch_trade_chat(authors: Vec<String>, trade_ids: Vec<String>) -> Result<()> {

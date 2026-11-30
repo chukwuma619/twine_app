@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
@@ -7,6 +6,7 @@ import '../constant.dart';
 import '../market/book.dart';
 import '../market/chat.dart';
 import '../market/phase.dart';
+import '../market/receipt.dart';
 import '../market/role.dart';
 import '../nostr/chat.dart';
 import '../nostr/ckb_rates.dart';
@@ -42,6 +42,7 @@ class TwineMarket extends ChangeNotifier {
 
   final Map<String, String> _sealedFor = {};
   final Set<String> _sealing = {};
+  final Map<String, Uint8List> _receipts = {};
 
   bool ready = false;
   bool sending = false;
@@ -159,32 +160,31 @@ class TwineMarket extends ChangeNotifier {
   }
 
   /// Sends a payment receipt photo to the trade thread.
-  Future<String?> sendReceipt(String tradeId, String image) async {
+  Future<String?> sendReceipt(String tradeId, ReceiptDraft picture) {
+    return _postReceipt(tradeId, picture);
+  }
+
+  /// The receipt photo, if this device has already opened it.
+  Uint8List? cachedReceipt(String sha256) => _receipts[sha256];
+
+  /// Downloads and decrypts a receipt. Returns null when it cannot be opened.
+  Future<Uint8List?> openReceipt(String tradeId, ReceiptFile file) async {
+    final cached = _receipts[file.sha256];
+    if (cached != null) return cached;
     final trade = book.trade(tradeId);
-    if (trade == null) return 'That trade is not on this device yet.';
-    if (trade.phase.terminal) return 'This trade is finished.';
-    final order = trade.orderId.isEmpty ? null : book.order(trade.orderId);
-    if (sideOn(trade, accountPubkey, order) != TradeSide.buyer) {
-      return 'The buyer sends the payment receipt.';
-    }
-    final receipt = image.trim();
-    if (receipt.isEmpty) return 'Attach the receipt.';
-    final List<int> raw;
+    final peer = trade == null ? null : counterparty(trade, accountPubkey);
+    if (peer == null) return null;
     try {
-      raw = base64Decode(receipt);
-    } catch (_) {
-      return 'That receipt could not be read.';
-    }
-    if (raw.length > maxReceiptBytes) {
-      return 'That picture is still too large.';
-    }
-    return _sendChat(
-      ChatBody(
+      final bytes = await nostr.downloadReceipt(
+        peer: peer,
         tradeId: tradeId,
-        kind: TradeNoteKind.paymentProof,
-        image: receipt,
-      ),
-    );
+        urls: file.urls,
+      );
+      _rememberReceipt(file.sha256, bytes);
+      return bytes;
+    } catch (_) {
+      return null;
+    }
   }
 
   /// Posts the receipt, then marks the trade paid with the payout invoice.
@@ -192,7 +192,7 @@ class TwineMarket extends ChangeNotifier {
   Future<String?> markPaid(
     String tradeId, {
     String invoice = '',
-    String? image,
+    ReceiptDraft? picture,
   }) async {
     final trade = book.trade(tradeId);
     if (trade == null) return 'That trade is not on this device yet.';
@@ -201,24 +201,8 @@ class TwineMarket extends ChangeNotifier {
       return 'The buyer marks the payment as sent.';
     }
     if (book.paymentProof(tradeId) == null) {
-      final receipt = image?.trim();
-      if (receipt == null || receipt.isEmpty) return 'Attach the receipt.';
-      final List<int> raw;
-      try {
-        raw = base64Decode(receipt);
-      } catch (_) {
-        return 'That receipt could not be read.';
-      }
-      if (raw.length > maxReceiptBytes) {
-        return 'That picture is still too large.';
-      }
-      final posted = await _sendChat(
-        ChatBody(
-          tradeId: tradeId,
-          kind: TradeNoteKind.paymentProof,
-          image: receipt,
-        ),
-      );
+      if (picture == null) return 'Attach the receipt.';
+      final posted = await _postReceipt(tradeId, picture);
       if (posted != null) {
         return 'The mark did not go out. $posted';
       }
@@ -445,17 +429,97 @@ class TwineMarket extends ChangeNotifier {
     return _send(disputeRequest(tradeId: tradeId, solverEvidence: [evidence]));
   }
 
-  Future<String?> _sendChat(ChatBody body) async {
+  Future<String?> _postReceipt(String tradeId, ReceiptDraft picture) async {
+    final trade = book.trade(tradeId);
+    if (trade == null) return 'That trade is not on this device yet.';
+    if (trade.phase.terminal) return 'This trade is finished.';
+    final order = trade.orderId.isEmpty ? null : book.order(trade.orderId);
+    if (sideOn(trade, accountPubkey, order) != TradeSide.buyer) {
+      return 'The buyer sends the payment receipt.';
+    }
+    if (picture.bytes.isEmpty ||
+        picture.bytes.length > maxReceiptBytes ||
+        picture.width <= 0 ||
+        picture.height <= 0) {
+      return 'That picture is still too large.';
+    }
+    final early = _chatReady(tradeId);
+    if (early != null) return early;
+    final peer = counterparty(trade, accountPubkey);
+    if (peer == null) return 'The other person is not on this trade yet.';
+    sending = true;
+    notifyListeners();
+    final StoredReceipt stored;
+    try {
+      stored = await nostr.uploadReceipt(
+        peer: peer,
+        tradeId: tradeId,
+        jpeg: picture.bytes,
+      );
+    } on TwineRelayException catch (error) {
+      sending = false;
+      if (!_stopped) notifyListeners();
+      return error.message;
+    } catch (_) {
+      sending = false;
+      if (!_stopped) notifyListeners();
+      return 'The receipt could not be stored.';
+    }
+    final file = ReceiptFile.tryParse({
+      'urls': stored.urls,
+      'mime': 'image/jpeg',
+      'bytes': picture.bytes.length,
+      'width': picture.width,
+      'height': picture.height,
+    });
+    if (file == null || file.sha256 != stored.sha256.toLowerCase()) {
+      sending = false;
+      if (!_stopped) notifyListeners();
+      return 'The receipt could not be stored.';
+    }
+    _rememberReceipt(file.sha256, picture.bytes);
+    return _sendChatLocked(
+      ChatBody(tradeId: tradeId, kind: TradeNoteKind.paymentProof, file: file),
+    );
+  }
+
+  void _rememberReceipt(String sha256, Uint8List bytes) {
+    if (_receipts.containsKey(sha256)) return;
+    if (_receipts.length >= 4) {
+      _receipts.remove(_receipts.keys.first);
+    }
+    _receipts[sha256] = bytes;
+  }
+
+  String? _chatReady(String tradeId) {
     final signer = nostr.account;
-    final trade = book.trade(body.tradeId);
+    final trade = book.trade(tradeId);
     final peer = trade == null ? null : counterparty(trade, accountPubkey);
     if (signer == null || peer == null) {
       return 'The other person is not on this trade yet.';
     }
     if (!ready) return 'The book is still opening.';
     if (sending) return 'Wait for the current request to finish.';
+    return null;
+  }
+
+  Future<String?> _sendChat(ChatBody body) async {
+    final early = _chatReady(body.tradeId);
+    if (early != null) return early;
     sending = true;
     notifyListeners();
+    return _sendChatLocked(body);
+  }
+
+  Future<String?> _sendChatLocked(ChatBody body) async {
+    final signer = nostr.account;
+    final trade = book.trade(body.tradeId);
+    final peer = trade == null ? null : counterparty(trade, accountPubkey);
+    if (signer == null || peer == null) {
+      sending = false;
+      if (!_stopped) notifyListeners();
+      return 'The other person is not on this trade yet.';
+    }
     try {
       final event = await nostr.sendChat(peer: peer, body: body);
       final author = event.author.isEmpty ? signer.publicKey : event.author;

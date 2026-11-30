@@ -1,7 +1,17 @@
 import 'phase.dart';
 
-/// A receipt image, after the app compresses it, has to fit in one relay event.
-const maxReceiptBytes = 48000;
+/// A receipt photo, after it is re-encoded, has to stay small enough to upload.
+const maxReceiptBytes = 2 * 1024 * 1024;
+
+/// Blob servers that store opaque ciphertext. Keep this in step with
+/// `SERVERS` in `rust/src/blossom.rs`.
+const receiptHosts = <String>[
+  'cdn.hzrd149.com',
+  'nostr.download',
+  'blossom-01.uid.ovh',
+  'files.sovbit.host',
+  'blssm.us',
+];
 
 const maxChatText = 1000;
 
@@ -41,7 +51,7 @@ class TradeNote {
     this.author,
     this.text,
     this.amount,
-    this.image,
+    this.file,
   });
 
   final String id;
@@ -52,8 +62,8 @@ class TradeNote {
   final String? text;
   final String? amount;
 
-  /// Compressed receipt, base64.
-  final String? image;
+  /// Receipt stored as encrypted blobs. The chat event carries this pointer.
+  final ReceiptFile? file;
 
   /// What the buyer should pay, as the seller wrote it.
   String get detailsText => text?.trim() ?? '';
@@ -67,7 +77,7 @@ class TradeNote {
       'author': author,
       'text': text,
       'amount': amount,
-      'image': image,
+      'file': file?.toJson(),
     };
   }
 
@@ -81,6 +91,8 @@ class TradeNote {
     if (id == null || tradeId == null || at == null || kind == null) {
       return null;
     }
+    final file = ReceiptFile.tryParse(map['file']);
+    if (kind == TradeNoteKind.paymentProof && file == null) return null;
     return TradeNote(
       id: id,
       tradeId: tradeId,
@@ -89,9 +101,86 @@ class TradeNote {
       author: _optional(map, 'author'),
       text: _optional(map, 'text'),
       amount: _optional(map, 'amount'),
-      image: _optional(map, 'image'),
+      file: file,
     );
   }
+}
+
+/// A receipt photo stored on two blob servers. The bytes are not in the chat.
+class ReceiptFile {
+  const ReceiptFile({
+    required this.urls,
+    required this.mime,
+    required this.bytes,
+    required this.width,
+    required this.height,
+    required this.sha256,
+  });
+
+  final List<String> urls;
+  final String mime;
+  final int bytes;
+  final int width;
+  final int height;
+  final String sha256;
+
+  Map<String, Object?> toJson() {
+    return {
+      'urls': urls,
+      'mime': mime,
+      'bytes': bytes,
+      'width': width,
+      'height': height,
+    };
+  }
+
+  static ReceiptFile? tryParse(Object? value) {
+    if (value is! Map) return null;
+    final map = value.map((key, item) => MapEntry('$key', item));
+    final urls = map['urls'];
+    final mime = map['mime'];
+    final bytes = map['bytes'];
+    final width = map['width'];
+    final height = map['height'];
+    if (urls is! List || urls.length < 2 || urls.length > 4) return null;
+    if (mime != 'image/jpeg') return null;
+    if (bytes is! int || bytes <= 0 || bytes > maxReceiptBytes) return null;
+    if (width is! int || width <= 0 || width > 8192) return null;
+    if (height is! int || height <= 0 || height > 8192) return null;
+    final parsed = <({String url, String host, String hash})>[];
+    for (final item in urls) {
+      if (item is! String) return null;
+      final part = receiptUrl(item);
+      if (part == null) return null;
+      parsed.add((url: item, host: part.host, hash: part.hash));
+    }
+    final hash = parsed.first.hash;
+    final hosts = parsed.map((part) => part.host).toSet();
+    if (hosts.length < 2 || parsed.any((part) => part.hash != hash)) {
+      return null;
+    }
+    return ReceiptFile(
+      urls: [for (final part in parsed) part.url],
+      mime: mime,
+      bytes: bytes,
+      width: width,
+      height: height,
+      sha256: hash,
+    );
+  }
+}
+
+({String host, String hash})? receiptUrl(String url) {
+  final uri = Uri.tryParse(url);
+  if (uri == null || uri.scheme != 'https') return null;
+  if (uri.userInfo.isNotEmpty || uri.hasQuery || uri.hasFragment) return null;
+  if (uri.port != 443) return null;
+  final host = uri.host.toLowerCase();
+  if (!receiptHosts.contains(host)) return null;
+  if (uri.pathSegments.length != 1) return null;
+  final hash = uri.pathSegments.single.toLowerCase();
+  if (!RegExp(r'^[0-9a-f]{64}$').hasMatch(hash)) return null;
+  return (host: host, hash: hash);
 }
 
 String? statusLine(TradePhase phase) {

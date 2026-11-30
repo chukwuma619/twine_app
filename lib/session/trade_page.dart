@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -415,6 +414,9 @@ class _TradePageState extends State<TradePage> {
             showName: !grouped,
             onOpenReceipt: _openReceipt,
             onCopy: _copy,
+            cachedReceipt: widget.market.cachedReceipt,
+            loadReceipt: (file) =>
+                widget.market.openReceipt(widget.tradeId, file),
           ),
         );
       },
@@ -513,7 +515,15 @@ class _TradePageState extends State<TradePage> {
         side == TradeSide.seller &&
         (trade.phase == TradePhase.fiatSent ||
             trade.phase == TradePhase.disputed)) {
-      add(_ReceiptCard(proof: proof, onOpen: _openReceipt));
+      add(
+        _ReceiptCard(
+          proof: proof,
+          onOpen: _openReceipt,
+          cachedReceipt: widget.market.cachedReceipt,
+          loadReceipt: (file) =>
+              widget.market.openReceipt(widget.tradeId, file),
+        ),
+      );
     }
     if (trade.phase == TradePhase.releasing) {
       add(const Text('Sending the CKB to the invoice on file.'));
@@ -1087,7 +1097,7 @@ class _TradePageState extends State<TradePage> {
     if (paid == null || !mounted) return;
     await _run(
       _Work.paid,
-      () => widget.market.markPaid(trade.id, image: paid.image),
+      () => widget.market.markPaid(trade.id, picture: paid.picture),
     );
   }
 
@@ -1103,9 +1113,9 @@ class _TradePageState extends State<TradePage> {
         submitLabel: 'Send receipt',
       ),
     );
-    final image = paid?.image;
-    if (image == null || !mounted) return;
-    await _run(_Work.paid, () => widget.market.sendReceipt(trade.id, image));
+    final picture = paid?.picture;
+    if (picture == null || !mounted) return;
+    await _run(_Work.paid, () => widget.market.sendReceipt(trade.id, picture));
   }
 
   Future<void> _submitInvoice(TwineTrade trade) async {
@@ -1440,15 +1450,21 @@ class _DetailsCard extends StatelessWidget {
 }
 
 class _ReceiptCard extends StatelessWidget {
-  const _ReceiptCard({required this.proof, required this.onOpen});
+  const _ReceiptCard({
+    required this.proof,
+    required this.onOpen,
+    required this.cachedReceipt,
+    required this.loadReceipt,
+  });
 
   final TradeNote proof;
   final void Function(Uint8List bytes) onOpen;
+  final Uint8List? Function(String sha256) cachedReceipt;
+  final Future<Uint8List?> Function(ReceiptFile file) loadReceipt;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final bytes = _receiptBytes(proof.image);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1463,12 +1479,87 @@ class _ReceiptCard extends StatelessWidget {
           Text(proof.amount!, style: theme.textTheme.bodyMedium),
         ],
         const SizedBox(height: TwineTokens.xs),
-        if (bytes != null)
-          _ReceiptImage(bytes: bytes, onOpen: onOpen)
-        else
-          const Text('The receipt could not be shown.'),
+        _ReceiptView(
+          note: proof,
+          onOpen: onOpen,
+          cachedReceipt: cachedReceipt,
+          loadReceipt: loadReceipt,
+        ),
       ],
     );
+  }
+}
+
+class _ReceiptView extends StatefulWidget {
+  const _ReceiptView({
+    super.key,
+    required this.note,
+    required this.onOpen,
+    required this.cachedReceipt,
+    required this.loadReceipt,
+  });
+
+  final TradeNote note;
+  final void Function(Uint8List bytes) onOpen;
+  final Uint8List? Function(String sha256) cachedReceipt;
+  final Future<Uint8List?> Function(ReceiptFile file) loadReceipt;
+
+  @override
+  State<_ReceiptView> createState() => _ReceiptViewState();
+}
+
+class _ReceiptViewState extends State<_ReceiptView> {
+  Uint8List? _bytes;
+  var _failed = false;
+  var _loading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final file = widget.note.file;
+    if (file == null) {
+      _failed = true;
+      return;
+    }
+    final cached = widget.cachedReceipt(file.sha256);
+    if (cached != null) {
+      _bytes = cached;
+      return;
+    }
+    _loading = true;
+    _load(file);
+  }
+
+  Future<void> _load(ReceiptFile file) async {
+    final bytes = await widget.loadReceipt(file);
+    if (!mounted) return;
+    setState(() {
+      _loading = false;
+      _bytes = bytes;
+      _failed = bytes == null;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bytes = _bytes;
+    if (bytes != null) {
+      return _ReceiptImage(bytes: bytes, onOpen: widget.onOpen);
+    }
+    if (_loading) {
+      return const SizedBox(
+        height: 160,
+        child: Center(
+          child: SizedBox(
+            height: 18,
+            width: 18,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+        ),
+      );
+    }
+    if (_failed) return const Text('The receipt could not be shown.');
+    return const SizedBox.shrink();
   }
 }
 
@@ -1512,24 +1603,6 @@ class _ReceiptImage extends StatelessWidget {
   }
 }
 
-final Map<String, Uint8List> _receiptByteCache = <String, Uint8List>{};
-
-Uint8List? _receiptBytes(String? image) {
-  if (image == null) return null;
-  final cached = _receiptByteCache[image];
-  if (cached != null) return cached;
-  try {
-    final decoded = base64Decode(image);
-    if (_receiptByteCache.length >= 32) {
-      _receiptByteCache.remove(_receiptByteCache.keys.first);
-    }
-    _receiptByteCache[image] = decoded;
-    return decoded;
-  } catch (_) {
-    return null;
-  }
-}
-
 bool _sameSpeaker(TradeNote previous, TradeNote line) {
   if (previous.kind == TradeNoteKind.status ||
       line.kind == TradeNoteKind.status) {
@@ -1545,6 +1618,8 @@ class _Bubble extends StatelessWidget {
     required this.showName,
     required this.onOpenReceipt,
     required this.onCopy,
+    required this.cachedReceipt,
+    required this.loadReceipt,
   });
 
   final TradeNote line;
@@ -1552,6 +1627,8 @@ class _Bubble extends StatelessWidget {
   final bool showName;
   final void Function(Uint8List bytes) onOpenReceipt;
   final void Function(String value) onCopy;
+  final Uint8List? Function(String sha256) cachedReceipt;
+  final Future<Uint8List?> Function(ReceiptFile file) loadReceipt;
 
   @override
   Widget build(BuildContext context) {
@@ -1604,15 +1681,17 @@ class _Bubble extends StatelessWidget {
   }
 
   Widget _proof(BuildContext context, ThemeData theme) {
-    final bytes = _receiptBytes(line.image);
     final colors = _BubbleInk.of(theme, mine);
     final bubble = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (bytes != null)
-          _ReceiptImage(bytes: bytes, onOpen: onOpenReceipt)
-        else
-          const Text('The receipt could not be shown.'),
+        _ReceiptView(
+          key: ValueKey(line.id),
+          note: line,
+          onOpen: onOpenReceipt,
+          cachedReceipt: cachedReceipt,
+          loadReceipt: loadReceipt,
+        ),
         const SizedBox(height: TwineTokens.xxs),
         Text(_when(line.at), style: _BubbleInk.time(theme, colors.meta)),
       ],
@@ -1790,9 +1869,9 @@ String _when(DateTime at) {
 }
 
 class _PaidInput {
-  const _PaidInput({this.image});
+  const _PaidInput({this.picture});
 
-  final String? image;
+  final ReceiptDraft? picture;
 }
 
 class _PaidSheet extends StatefulWidget {
@@ -1811,7 +1890,7 @@ class _PaidSheet extends StatefulWidget {
 }
 
 class _PaidSheetState extends State<_PaidSheet> {
-  Uint8List? _receipt;
+  ReceiptDraft? _picture;
   String? _error;
   bool _compressing = false;
 
@@ -1819,8 +1898,8 @@ class _PaidSheetState extends State<_PaidSheet> {
   Widget build(BuildContext context) {
     final bottom = MediaQuery.viewInsetsOf(context).bottom;
     final theme = Theme.of(context);
-    final receipt = _receipt;
-    final ready = !widget.needsReceipt || receipt != null;
+    final picture = _picture;
+    final ready = !widget.needsReceipt || picture != null;
     return Padding(
       padding: EdgeInsets.fromLTRB(24, 4, 24, 16 + bottom),
       child: ListView(
@@ -1838,7 +1917,7 @@ class _PaidSheetState extends State<_PaidSheet> {
           const SizedBox(height: TwineTokens.xs),
           Text(
             widget.needsReceipt
-                ? 'A photo of the ${widget.amount} payment. Twine shrinks it before it is sent.'
+                ? 'A photo of the ${widget.amount} payment. Twine shrinks it, encrypts it, and sends a link in this chat.'
                 : 'The receipt is already on this trade.',
             style: theme.textTheme.bodyMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
@@ -1847,11 +1926,11 @@ class _PaidSheetState extends State<_PaidSheet> {
           ),
           if (widget.needsReceipt) ...[
             const SizedBox(height: TwineTokens.md),
-            if (receipt != null)
+            if (picture != null)
               ClipRRect(
                 borderRadius: BorderRadius.circular(TwineTokens.radiusSm),
                 child: Image.memory(
-                  receipt,
+                  picture.bytes,
                   height: 180,
                   width: MediaQuery.sizeOf(context).width - 48,
                   fit: BoxFit.contain,
@@ -1921,7 +2000,7 @@ class _PaidSheetState extends State<_PaidSheet> {
       if (!mounted) return;
       setState(() {
         _compressing = true;
-        _receipt = null;
+        _picture = null;
         _error = null;
       });
       final compressed = await compute(compressReceipt, bytes);
@@ -1935,7 +2014,7 @@ class _PaidSheetState extends State<_PaidSheet> {
       }
       setState(() {
         _compressing = false;
-        _receipt = compressed;
+        _picture = compressed;
       });
     } catch (_) {
       if (!mounted) return;
@@ -1947,14 +2026,11 @@ class _PaidSheetState extends State<_PaidSheet> {
   }
 
   void _submit() {
-    if (widget.needsReceipt && _receipt == null) {
+    if (widget.needsReceipt && _picture == null) {
       setState(() => _error = 'Attach the receipt.');
       return;
     }
-    Navigator.pop(
-      context,
-      _PaidInput(image: _receipt == null ? null : base64Encode(_receipt!)),
-    );
+    Navigator.pop(context, _PaidInput(picture: _picture));
   }
 }
 

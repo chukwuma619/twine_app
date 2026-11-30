@@ -1,6 +1,8 @@
 pub mod api;
+mod blossom;
 mod chat_key;
 mod events;
+mod file;
 mod frb_generated;
 mod keys;
 mod kinds;

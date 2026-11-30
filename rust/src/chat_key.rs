@@ -1,11 +1,10 @@
 //! Per-trade chat key.
 //!
-//! The NIP-44 conversation key of the two account keys opens every chat between
-//! those accounts. HKDF binds a copy of it to one trade id. Kind 4243 messages
-//! use that trade key, so a dispute can hand the solver this trade without
-//! handing them the account key or any other trade. The trade key is not a
-//! signing key. Messages written before this derivation still open with the
-//! account conversation key.
+//! The NIP-44 conversation key of the two account keys is the input. HKDF binds
+//! a copy of it to one trade id, and kind 4243 messages open only with that
+//! trade key. The account conversation key does not open them, so a dispute
+//! can hand the solver this trade without handing them the account key or any
+//! other trade. The trade key is not a signing key.
 
 use anyhow::{anyhow, bail, Context, Result};
 use base64::engine::general_purpose::STANDARD;
@@ -44,12 +43,21 @@ pub fn decrypt_message(
             return Ok(plain);
         }
     }
-    decrypt_key(&pair, payload).context("chat")
+    bail!("chat")
 }
 
 pub fn trade_chat_key_hex(secret: &SecretKey, peer: &PublicKey, trade_id: &str) -> Result<String> {
+    Ok(hex::encode(trade_key_bytes(secret, peer, trade_id)?))
+}
+
+pub(crate) fn trade_key_bytes(
+    secret: &SecretKey,
+    peer: &PublicKey,
+    trade_id: &str,
+) -> Result<[u8; 32]> {
     let key = trade_conversation_key(secret, peer, trade_id)?;
-    Ok(hex::encode(key.as_bytes()))
+    let bytes: [u8; 32] = key.as_bytes().try_into().context("trade chat key")?;
+    Ok(bytes)
 }
 
 fn trade_conversation_key(
@@ -140,19 +148,23 @@ mod tests {
     }
 
     #[test]
-    fn new_messages_use_the_trade_key_and_old_ones_still_open() {
+    fn a_message_opens_only_with_its_trade_key() {
         let alice = Keys::parse(SECRET).unwrap();
         let bob = Keys::generate();
-        let legacy = nip44::encrypt(
+        let account_key = nip44::encrypt(
             alice.secret_key(),
             &bob.public_key(),
             r#"{"v":1,"trade_id":"trade-1","type":"text","text":"old"}"#,
             Version::V2,
         )
         .unwrap();
-        let opened =
-            decrypt_message(&bob, &alice.public_key(), &["trade-1".to_string()], &legacy).unwrap();
-        assert!(opened.contains("old"));
+        assert!(decrypt_message(
+            &bob,
+            &alice.public_key(),
+            &["trade-1".to_string()],
+            &account_key
+        )
+        .is_err());
 
         let fresh = encrypt_message(
             &alice,

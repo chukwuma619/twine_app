@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'account.dart';
 import 'chat.dart';
@@ -66,6 +67,26 @@ class TwineNostr {
 
   Future<ChatEvent> sendChat({required String peer, required ChatBody body}) {
     return _backend.sendChat(peerHex: peer, bodyJson: body.encode());
+  }
+
+  Future<StoredReceipt> uploadReceipt({
+    required String peer,
+    required String tradeId,
+    required Uint8List jpeg,
+  }) {
+    return _backend.uploadReceipt(peerHex: peer, tradeId: tradeId, jpeg: jpeg);
+  }
+
+  Future<Uint8List> downloadReceipt({
+    required String peer,
+    required String tradeId,
+    required List<String> urls,
+  }) {
+    return _backend.downloadReceipt(
+      peerHex: peer,
+      tradeId: tradeId,
+      urls: urls,
+    );
   }
 
   Future<String?> conversationKey(String peerHex) {

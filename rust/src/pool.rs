@@ -8,7 +8,7 @@ use nostr_sdk::prelude::*;
 use tokio::sync::{broadcast, Mutex};
 use tracing::{info, warn};
 
-use crate::events::{ChatDto, FiberDto, OrderDto, RatesDto, ReplyDto};
+use crate::events::{ChatDto, FiberDto, OrderDto, RatesDto, ReceiptUpload, ReplyDto};
 use crate::keys::{keys_from_secret, require_websocket};
 use crate::kinds::{
     CKB_RATES_TAG, FIBER_NODE_TAG, KIND_ACTION, KIND_CHAT, KIND_CKB_RATES, KIND_FIBER_NODE,
@@ -180,6 +180,34 @@ pub async fn send_chat(peer_hex: String, body_json: String) -> Result<ChatDto> {
         created_at_secs: timestamp_secs(&event),
         body_json,
     })
+}
+
+pub async fn upload_receipt(
+    peer_hex: String,
+    trade_id: String,
+    jpeg: Vec<u8>,
+) -> Result<ReceiptUpload> {
+    let key = receipt_key(peer_hex, trade_id).await?;
+    let blob = crate::file::encrypt_file(&key, &jpeg)?;
+    crate::blossom::upload_blob(&blob).await
+}
+
+pub async fn download_receipt(
+    peer_hex: String,
+    trade_id: String,
+    urls: Vec<String>,
+) -> Result<Vec<u8>> {
+    let key = receipt_key(peer_hex, trade_id).await?;
+    let blob = crate::blossom::download_blob(&urls).await?;
+    crate::file::decrypt_file(&key, &blob)
+}
+
+async fn receipt_key(peer_hex: String, trade_id: String) -> Result<[u8; 32]> {
+    let pool = pool()?;
+    let keys = pool.keys.lock().await.clone();
+    let peer = PublicKey::parse(peer_hex.trim()).context("invalid peer key")?;
+    let trade = crate::chat_key::trade_key_bytes(keys.secret_key(), &peer, trade_id.trim())?;
+    Ok(crate::file::file_key(&trade))
 }
 
 pub async fn watch_trade_chat(authors: Vec<String>, trade_ids: Vec<String>) -> Result<()> {

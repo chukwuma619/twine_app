@@ -4,40 +4,44 @@ import 'package:image/image.dart' as img;
 
 import 'chat.dart';
 
-/// Shrinks a receipt until it fits in one chat event.
-/// A picture that already fits is returned unchanged.
-/// Returns null when the bytes are not an image, or when shrinking still
-/// leaves it over [maxReceiptBytes].
-Uint8List? compressReceipt(Uint8List bytes) {
+/// A receipt photo after it has been re-encoded. Re-encoding drops EXIF.
+class ReceiptDraft {
+  const ReceiptDraft({
+    required this.bytes,
+    required this.width,
+    required this.height,
+  });
+
+  final Uint8List bytes;
+  final int width;
+  final int height;
+}
+
+/// Shrinks a receipt so the longest edge is at most 1600 px and the JPEG
+/// fits in [maxReceiptBytes]. Returns null when the bytes are not an image,
+/// or when they are still too large after the last step.
+ReceiptDraft? compressReceipt(Uint8List bytes) {
   if (bytes.isEmpty) return null;
-  if (bytes.length <= maxReceiptBytes) {
-    return img.decodeImage(bytes) == null ? null : bytes;
-  }
   final decoded = img.decodeImage(bytes);
   if (decoded == null) return null;
 
   const steps = <(int, int)>[
+    (1600, 75),
+    (1600, 60),
+    (1280, 70),
     (1280, 55),
-    (1280, 40),
-    (1280, 28),
-    (960, 40),
-    (960, 28),
-    (720, 35),
-    (720, 22),
-    (480, 30),
-    (480, 18),
-    (320, 20),
-    (240, 15),
+    (960, 60),
   ];
-  int? fitted;
-  img.Image current = decoded;
   for (final (edge, quality) in steps) {
-    if (fitted != edge) {
-      current = _fit(decoded, edge);
-      fitted = edge;
+    final fitted = _fit(decoded, edge);
+    final encoded = img.encodeJpg(fitted, quality: quality);
+    if (encoded.length <= maxReceiptBytes) {
+      return ReceiptDraft(
+        bytes: encoded,
+        width: fitted.width,
+        height: fitted.height,
+      );
     }
-    final encoded = img.encodeJpg(current, quality: quality);
-    if (encoded.length <= maxReceiptBytes) return encoded;
   }
   return null;
 }

@@ -1,15 +1,18 @@
-import 'dart:typed_data';
-
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:twine_app/market/chat.dart';
 import 'package:twine_app/market/receipt.dart';
 
 void main() {
-  test('a picture that already fits is kept', () {
+  test('a small photo is re-encoded as jpeg', () {
     final tiny = img.encodeJpg(img.Image(width: 2, height: 2), quality: 40);
-    expect(tiny.length, lessThanOrEqualTo(maxReceiptBytes));
-    expect(compressReceipt(tiny), tiny);
+    final picture = compressReceipt(tiny);
+    expect(picture, isNotNull);
+    expect(picture!.width, 2);
+    expect(picture.height, 2);
+    expect(picture.bytes.length, lessThanOrEqualTo(maxReceiptBytes));
+    expect(img.decodeJpg(picture.bytes), isNotNull);
   });
 
   test('bytes that are not an image are refused', () {
@@ -17,26 +20,24 @@ void main() {
     expect(compressReceipt(Uint8List(0)), isNull);
   });
 
-  test('a large photo is compressed under the chat limit', () {
-    final picture = img.Image(width: 900, height: 700);
-    for (var y = 0; y < picture.height; y++) {
-      for (var x = 0; x < picture.width; x++) {
-        picture.setPixelRgb(
-          x,
-          y,
-          (x * 17 + y * 3) & 255,
-          (x * 13 + y * 11) & 255,
-          (x * 29 + y * 7) & 255,
-        );
+  test('a wide photo is re-encoded within 1600 px', () {
+    final source = img.Image(width: 1800, height: 900);
+    for (var y = 0; y < source.height; y += 4) {
+      for (var x = 0; x < source.width; x += 4) {
+        source.setPixelRgb(x, y, x & 255, y & 255, 40);
       }
     }
-    final original = img.encodeJpg(picture, quality: 95);
-    expect(original.length, greaterThan(maxReceiptBytes));
+    final picture = compressReceipt(img.encodeJpg(source, quality: 90));
+    expect(picture, isNotNull);
+    expect(picture!.width, 1600);
+    expect(picture.bytes.length, lessThanOrEqualTo(maxReceiptBytes));
+    expect(img.decodeJpg(picture.bytes)?.width, 1600);
+  });
 
-    final compressed = compressReceipt(original);
-    expect(compressed, isNotNull);
-    expect(compressed!.length, lessThanOrEqualTo(maxReceiptBytes));
-    expect(compressed.length, lessThan(original.length));
-    expect(img.decodeJpg(compressed), isNotNull);
+  test('compression can run off the calling isolate', () async {
+    final tiny = img.encodeJpg(img.Image(width: 8, height: 6), quality: 40);
+    final picture = await compute(compressReceipt, Uint8List.fromList(tiny));
+    expect(picture?.width, 8);
+    expect(picture?.height, 6);
   });
 }

@@ -22,6 +22,12 @@ pub struct RatesDto {
 }
 
 #[derive(Clone, Debug)]
+pub struct ReceiptUpload {
+    pub urls: Vec<String>,
+    pub sha256: String,
+}
+
+#[derive(Clone, Debug)]
 pub struct ChatDto {
     pub id: String,
     pub author: String,

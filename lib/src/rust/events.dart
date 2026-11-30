@@ -122,6 +122,24 @@ class RatesDto {
           contentJson == other.contentJson;
 }
 
+class ReceiptUpload {
+  final List<String> urls;
+  final String sha256;
+
+  const ReceiptUpload({required this.urls, required this.sha256});
+
+  @override
+  int get hashCode => urls.hashCode ^ sha256.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ReceiptUpload &&
+          runtimeType == other.runtimeType &&
+          urls == other.urls &&
+          sha256 == other.sha256;
+}
+
 class ReplyDto {
   final String envelopeJson;
   final PlatformInt64 createdAtSecs;

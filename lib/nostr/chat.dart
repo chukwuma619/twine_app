@@ -9,14 +9,14 @@ class ChatBody {
     required this.kind,
     this.text,
     this.amount,
-    this.image,
+    this.file,
   });
 
   final String tradeId;
   final TradeNoteKind kind;
   final String? text;
   final String? amount;
-  final String? image;
+  final ReceiptFile? file;
 
   String encode() {
     return jsonEncode({
@@ -25,7 +25,7 @@ class ChatBody {
       'type': kind.wire,
       'text': text,
       'amount': amount,
-      'image': image,
+      'file': file?.toJson(),
     });
   }
 
@@ -43,12 +43,14 @@ class ChatBody {
     if (tradeId == null || kind == null || kind == TradeNoteKind.status) {
       return null;
     }
+    final file = ReceiptFile.tryParse(map['file']);
+    if (kind == TradeNoteKind.paymentProof && file == null) return null;
     return ChatBody(
       tradeId: tradeId,
       kind: kind,
       text: _optional(map, 'text'),
       amount: _optional(map, 'amount'),
-      image: _optional(map, 'image'),
+      file: file,
     );
   }
 
@@ -65,9 +67,16 @@ class ChatBody {
       author: author,
       text: text,
       amount: amount,
-      image: image,
+      file: file,
     );
   }
+}
+
+class StoredReceipt {
+  const StoredReceipt({required this.urls, required this.sha256});
+
+  final List<String> urls;
+  final String sha256;
 }
 
 class ChatEvent {

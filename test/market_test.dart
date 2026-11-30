@@ -1,10 +1,14 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:twine_app/market/book.dart';
 import 'package:twine_app/market/chat.dart';
 import 'package:twine_app/market/phase.dart';
+import 'package:twine_app/market/receipt.dart';
 import 'package:twine_app/market/role.dart';
 import 'package:twine_app/market/trade.dart';
+import 'package:twine_app/nostr/account.dart';
 import 'package:twine_app/nostr/envelope.dart';
 import 'package:twine_app/nostr/order.dart';
 import 'package:twine_app/nostr/request.dart';
@@ -855,6 +859,57 @@ void main() {
       expect(find.byTooltip('Attach receipt'), findsOneWidget);
     },
   );
+
+  test('a receipt is posted as links and can be opened again', () async {
+    final account = TwineAccount.generate();
+    final market = _market(
+      pubkey: account.publicKey,
+      trades: [
+        TwineTrade(
+          id: 'trade-1',
+          orderId: 'order-1',
+          phase: TradePhase.fiatSent,
+          updatedAt: DateTime.utc(2026, 10, 6),
+          sellerNostr: 'seller',
+          buyerNostr: account.publicKey,
+        ),
+      ],
+    );
+    market.ready = true;
+    market.nostr.account = account;
+    final picture = ReceiptDraft(
+      bytes: Uint8List.fromList([1, 2, 3, 4]),
+      width: 2,
+      height: 2,
+    );
+
+    expect(await market.sendReceipt('trade-1', picture), isNull);
+
+    final proof = market.book.paymentProof('trade-1');
+    expect(proof?.file?.urls, hasLength(2));
+    expect(market.cachedReceipt(proof!.file!.sha256), picture.bytes);
+    expect(await market.openReceipt('trade-1', proof.file!), picture.bytes);
+
+    final seller = _market(
+      pubkey: 'seller',
+      trades: [
+        TwineTrade(
+          id: 'trade-1',
+          orderId: 'order-1',
+          phase: TradePhase.fiatSent,
+          updatedAt: DateTime.utc(2026, 10, 6),
+          sellerNostr: 'seller',
+          buyerNostr: account.publicKey,
+        ),
+      ],
+    );
+    seller.ready = true;
+    seller.nostr.account = account;
+    expect(
+      await seller.sendReceipt('trade-1', picture),
+      'The buyer sends the payment receipt.',
+    );
+  });
 }
 
 void _expectAbove(WidgetTester tester, String above, String below) {

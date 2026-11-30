@@ -30,6 +30,26 @@ Future<ChatDto> sendChat({required String peerHex, required String bodyJson}) =>
       bodyJson: bodyJson,
     );
 
+Future<ReceiptUpload> uploadReceipt({
+  required String peerHex,
+  required String tradeId,
+  required List<int> jpeg,
+}) => RustLib.instance.api.crateApiNostrUploadReceipt(
+  peerHex: peerHex,
+  tradeId: tradeId,
+  jpeg: jpeg,
+);
+
+Future<Uint8List> downloadReceipt({
+  required String peerHex,
+  required String tradeId,
+  required List<String> urls,
+}) => RustLib.instance.api.crateApiNostrDownloadReceipt(
+  peerHex: peerHex,
+  tradeId: tradeId,
+  urls: urls,
+);
+
 Future<void> watchTradeChat({
   required List<String> authors,
   required List<String> tradeIds,
