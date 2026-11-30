@@ -86,6 +86,51 @@ void main() {
     expect(trade?.solverWindowSecs, 14400);
   });
 
+  test('a dispute names the solver and a later reply can clear it', () {
+    final book = TwineBook();
+    book.applyReply(_pay(), DateTime.utc(2026, 10, 6, 1));
+    book.applyReply(
+      const TwineEnvelope(
+        action: 'disputed',
+        tradeId: 'trade-1',
+        payload: {'solver': 'solver-pk'},
+      ),
+      DateTime.utc(2026, 10, 6, 2),
+    );
+    expect(book.trade('trade-1')?.solver, 'solver-pk');
+    book.applyReply(
+      const TwineEnvelope(
+        action: 'disputed',
+        tradeId: 'trade-1',
+        payload: {'solver': null},
+      ),
+      DateTime.utc(2026, 10, 6, 3),
+    );
+    expect(book.trade('trade-1')?.solver, isNull);
+    book.applyReply(
+      const TwineEnvelope(
+        action: 'trades',
+        payload: {
+          'trades': [
+            {
+              'trade_id': 'trade-1',
+              'order_id': 'order-1',
+              'state': 'disputed',
+              'seller_nostr': 'seller',
+              'buyer_nostr': 'buyer',
+              'fiat_amount': '2500',
+              'fiat_currency': 'NGN',
+              'amount_shannons': '100000000',
+              'solver': 'solver-pk',
+            },
+          ],
+        },
+      ),
+      DateTime.utc(2026, 10, 6, 4),
+    );
+    expect(book.trade('trade-1')?.solver, 'solver-pk');
+  });
+
   test('a refused release returns the trade to the phase it left', () {
     final book = TwineBook();
     book.applyReply(_pay(), DateTime.utc(2026, 10, 6, 1));

@@ -4,18 +4,16 @@ class FiberAnnouncement {
   const FiberAnnouncement({
     required this.pubkey,
     required this.hasSolverField,
-    this.solver,
+    required this.solverConfigured,
     this.solverWindowSecs,
     this.addresses = const [],
   });
 
   final String pubkey;
   final bool hasSolverField;
-  final String? solver;
+  final bool solverConfigured;
   final int? solverWindowSecs;
   final List<String> addresses;
-
-  bool get solverConfigured => solver != null && solver!.isNotEmpty;
 
   static FiberAnnouncement? fromContent(String content) {
     final Object? decoded;
@@ -28,14 +26,6 @@ class FiberAnnouncement {
     final map = decoded.map((key, item) => MapEntry('$key', item));
     final pubkey = map['pubkey'];
     if (pubkey is! String || pubkey.trim().isEmpty) return null;
-    final hasSolverField = map.containsKey('solver');
-    final rawSolver = map['solver'];
-    final String? solver;
-    if (rawSolver is String && rawSolver.trim().isNotEmpty) {
-      solver = rawSolver.trim();
-    } else {
-      solver = null;
-    }
     final rawWindow = map['solver_window_secs'];
     final int? solverWindowSecs;
     if (rawWindow is int) {
@@ -53,8 +43,8 @@ class FiberAnnouncement {
     ];
     return FiberAnnouncement(
       pubkey: pubkey.trim(),
-      hasSolverField: hasSolverField,
-      solver: solver,
+      hasSolverField: map.containsKey('solver'),
+      solverConfigured: _listsSolver(map['solver']),
       solverWindowSecs: solverWindowSecs,
       addresses: addresses,
     );
@@ -63,4 +53,14 @@ class FiberAnnouncement {
 
 String? openFiberNode(String content) {
   return FiberAnnouncement.fromContent(content)?.pubkey;
+}
+
+bool _listsSolver(Object? raw) {
+  if (raw is! List) return false;
+  for (final item in raw) {
+    if (item is! Map) continue;
+    final pubkey = item['pubkey'];
+    if (pubkey is String && pubkey.trim().isNotEmpty) return true;
+  }
+  return false;
 }
