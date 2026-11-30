@@ -21,7 +21,7 @@ import '../ui/twine_tokens.dart';
 import 'market.dart';
 import 'notice_bar.dart';
 
-enum _Work { paid, invoice, chat, release, dispute, cancel }
+enum _Work { paid, invoice, chat, photo, release, dispute, cancel }
 
 class TradePage extends StatefulWidget {
   const TradePage({
@@ -141,7 +141,10 @@ class _TradePageState extends State<TradePage> {
           solverWindowSecs: trade.solverWindowSecs,
           record: trade.record,
         );
-        final proof = widget.market.book.paymentProof(trade.id);
+        final proof = _peerPhoto(
+          widget.market.book.thread(trade.id),
+          widget.market.accountPubkey,
+        );
         final peer = counterparty(trade, widget.market.accountPubkey);
         final theme = Theme.of(context);
         final stored = trade.notice ?? widget.market.book.notice;
@@ -171,7 +174,6 @@ class _TradePageState extends State<TradePage> {
         final controls = _controls(
           trade: trade,
           actions: actions,
-          proof: proof,
           waitingFiat: waitingFiat,
           side: side,
         );
@@ -247,8 +249,7 @@ class _TradePageState extends State<TradePage> {
                     },
                   ),
                 ),
-                if (compose)
-                  _composer(trade, side: side, separated: controls == null),
+                if (compose) _composer(trade, separated: controls == null),
               ],
             ),
           ),
@@ -513,7 +514,8 @@ class _TradePageState extends State<TradePage> {
     if (fiatSent != null) add(Text(fiatSent));
     if (proof != null &&
         side == TradeSide.seller &&
-        (trade.phase == TradePhase.fiatSent ||
+        (trade.phase == TradePhase.waitingFiat ||
+            trade.phase == TradePhase.fiatSent ||
             trade.phase == TradePhase.disputed)) {
       add(
         _ReceiptCard(
@@ -541,7 +543,6 @@ class _TradePageState extends State<TradePage> {
   Widget? _controls({
     required TwineTrade trade,
     required TradeActions actions,
-    required TradeNote? proof,
     required bool waitingFiat,
     required TradeSide? side,
   }) {
@@ -564,7 +565,7 @@ class _TradePageState extends State<TradePage> {
       );
     }
     if (waitingFiat) {
-      add(_primary("I've paid", _Work.paid, () => _paid(trade, proof != null)));
+      add(_primary("I've paid", _Work.paid, () => _paid(trade)));
     } else if (actions.sendFiat && trade.phase != TradePhase.waitingFiat) {
       add(_invoiceField(trade));
       add(_primary('Submit payout invoice', _Work.invoice, () => _fiat(trade)));
@@ -704,18 +705,10 @@ class _TradePageState extends State<TradePage> {
     _invoice.text = text;
   }
 
-  Widget _composer(
-    TwineTrade trade, {
-    required TradeSide? side,
-    required bool separated,
-  }) {
+  Widget _composer(TwineTrade trade, {required bool separated}) {
     final blocked = _blocked;
     final over = _chat.text.length > maxChatText;
     final canSend = !blocked && _chat.text.trim().isNotEmpty && !over;
-    final canAttachReceipt =
-        side == TradeSide.buyer &&
-        (trade.phase == TradePhase.fiatSent ||
-            trade.phase == TradePhase.disputed);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final radius = BorderRadius.circular(TwineTokens.radiusComposer);
@@ -739,14 +732,18 @@ class _TradePageState extends State<TradePage> {
             Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                if (canAttachReceipt) ...[
-                  IconButton(
-                    tooltip: 'Attach receipt',
-                    onPressed: blocked ? null : () => _attachReceipt(trade),
-                    icon: const Icon(Icons.receipt_long_outlined),
-                  ),
-                  const SizedBox(width: TwineTokens.xxs),
-                ],
+                IconButton(
+                  tooltip: 'Attach a photo',
+                  onPressed: blocked ? null : () => _attachPhoto(trade),
+                  icon: _busy == _Work.photo
+                      ? const SizedBox(
+                          height: 18,
+                          width: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.photo_outlined),
+                ),
+                const SizedBox(width: TwineTokens.xxs),
                 Expanded(
                   child: Focus(
                     onKeyEvent: (node, event) =>
@@ -1083,39 +1080,30 @@ class _TradePageState extends State<TradePage> {
     });
   }
 
-  Future<void> _paid(TwineTrade trade, bool hasProof) async {
+  Future<void> _paid(TwineTrade trade) async {
     if (_busy != null || widget.market.sending) return;
-    final paid = await showModalBottomSheet<_PaidInput>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (context) => _PaidSheet(
-        amount: '${trade.fiatAmount ?? ''} ${trade.fiatCurrency ?? ''}'.trim(),
-        needsReceipt: !hasProof,
-      ),
+    final amount = '${trade.fiatAmount ?? ''} ${trade.fiatCurrency ?? ''}'
+        .trim();
+    final sent = amount.isEmpty ? 'the payment' : amount;
+    final confirmed = await _confirm(
+      context,
+      'Mark the payment as sent?',
+      'This tells the seller you sent $sent. Send it only after the money has left your account. The seller releases the CKB after they see it arrive.',
     );
-    if (paid == null || !mounted) return;
-    await _run(
-      _Work.paid,
-      () => widget.market.markPaid(trade.id, picture: paid.picture),
-    );
+    if (!confirmed || !mounted) return;
+    await _run(_Work.paid, () => widget.market.markPaid(trade.id));
   }
 
-  Future<void> _attachReceipt(TwineTrade trade) async {
+  Future<void> _attachPhoto(TwineTrade trade) async {
     if (_busy != null || widget.market.sending) return;
-    final paid = await showModalBottomSheet<_PaidInput>(
+    final picture = await showModalBottomSheet<ReceiptDraft>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (context) => _PaidSheet(
-        amount: '${trade.fiatAmount ?? ''} ${trade.fiatCurrency ?? ''}'.trim(),
-        needsReceipt: true,
-        submitLabel: 'Send receipt',
-      ),
+      builder: (context) => const _PhotoSheet(),
     );
-    final picture = paid?.picture;
     if (picture == null || !mounted) return;
-    await _run(_Work.paid, () => widget.market.sendReceipt(trade.id, picture));
+    await _run(_Work.photo, () => widget.market.sendReceipt(trade.id, picture));
   }
 
   Future<void> _submitInvoice(TwineTrade trade) async {
@@ -1469,7 +1457,7 @@ class _ReceiptCard extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Receipt',
+          'Photo',
           style: theme.textTheme.titleSmall?.copyWith(
             fontWeight: FontWeight.w600,
           ),
@@ -1558,7 +1546,7 @@ class _ReceiptViewState extends State<_ReceiptView> {
         ),
       );
     }
-    if (_failed) return const Text('The receipt could not be shown.');
+    if (_failed) return const Text('The photo could not be shown.');
     return const SizedBox.shrink();
   }
 }
@@ -1868,28 +1856,14 @@ String _when(DateTime at) {
   return '${local.day} $month, $hour:$minute';
 }
 
-class _PaidInput {
-  const _PaidInput({this.picture});
-
-  final ReceiptDraft? picture;
-}
-
-class _PaidSheet extends StatefulWidget {
-  const _PaidSheet({
-    required this.amount,
-    required this.needsReceipt,
-    this.submitLabel = "I've paid",
-  });
-
-  final String amount;
-  final bool needsReceipt;
-  final String submitLabel;
+class _PhotoSheet extends StatefulWidget {
+  const _PhotoSheet();
 
   @override
-  State<_PaidSheet> createState() => _PaidSheetState();
+  State<_PhotoSheet> createState() => _PhotoSheetState();
 }
 
-class _PaidSheetState extends State<_PaidSheet> {
+class _PhotoSheetState extends State<_PhotoSheet> {
   ReceiptDraft? _picture;
   String? _error;
   bool _compressing = false;
@@ -1899,16 +1873,13 @@ class _PaidSheetState extends State<_PaidSheet> {
     final bottom = MediaQuery.viewInsetsOf(context).bottom;
     final theme = Theme.of(context);
     final picture = _picture;
-    final ready = !widget.needsReceipt || picture != null;
     return Padding(
       padding: EdgeInsets.fromLTRB(24, 4, 24, 16 + bottom),
       child: ListView(
         shrinkWrap: true,
         children: [
           Text(
-            widget.needsReceipt
-                ? 'Attach the receipt'
-                : 'Mark the payment as sent',
+            'Send a photo',
             style: theme.textTheme.titleLarge?.copyWith(
               fontWeight: FontWeight.w600,
               height: 1.2,
@@ -1916,52 +1887,48 @@ class _PaidSheetState extends State<_PaidSheet> {
           ),
           const SizedBox(height: TwineTokens.xs),
           Text(
-            widget.needsReceipt
-                ? 'A photo of the ${widget.amount} payment. Twine shrinks it, encrypts it, and sends a link in this chat.'
-                : 'The receipt is already on this trade.',
+            'Optional. Twine shrinks it, encrypts it, and puts a link in this chat. It does not mark the payment as sent.',
             style: theme.textTheme.bodyMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
               height: 1.35,
             ),
           ),
-          if (widget.needsReceipt) ...[
-            const SizedBox(height: TwineTokens.md),
-            if (picture != null)
-              ClipRRect(
-                borderRadius: BorderRadius.circular(TwineTokens.radiusSm),
-                child: Image.memory(
-                  picture.bytes,
-                  height: 180,
-                  width: MediaQuery.sizeOf(context).width - 48,
-                  fit: BoxFit.contain,
-                ),
+          const SizedBox(height: TwineTokens.md),
+          if (picture != null)
+            ClipRRect(
+              borderRadius: BorderRadius.circular(TwineTokens.radiusSm),
+              child: Image.memory(
+                picture.bytes,
+                height: 180,
+                width: MediaQuery.sizeOf(context).width - 48,
+                fit: BoxFit.contain,
               ),
-            if (_compressing) ...[
-              const SizedBox(height: TwineTokens.sm),
-              const Text('Shrinking the photo…'),
-            ],
-            const SizedBox(height: TwineTokens.sm),
-            Wrap(
-              spacing: TwineTokens.xs,
-              runSpacing: TwineTokens.xs,
-              children: [
-                OutlinedButton.icon(
-                  onPressed: _compressing
-                      ? null
-                      : () => _pick(ImageSource.gallery),
-                  icon: const Icon(Icons.photo_library_outlined),
-                  label: const Text('Photo library'),
-                ),
-                OutlinedButton.icon(
-                  onPressed: _compressing
-                      ? null
-                      : () => _pick(ImageSource.camera),
-                  icon: const Icon(Icons.photo_camera_outlined),
-                  label: const Text('Camera'),
-                ),
-              ],
             ),
+          if (_compressing) ...[
+            const SizedBox(height: TwineTokens.sm),
+            const Text('Shrinking the photo…'),
           ],
+          const SizedBox(height: TwineTokens.sm),
+          Wrap(
+            spacing: TwineTokens.xs,
+            runSpacing: TwineTokens.xs,
+            children: [
+              OutlinedButton.icon(
+                onPressed: _compressing
+                    ? null
+                    : () => _pick(ImageSource.gallery),
+                icon: const Icon(Icons.photo_library_outlined),
+                label: const Text('Photo library'),
+              ),
+              OutlinedButton.icon(
+                onPressed: _compressing
+                    ? null
+                    : () => _pick(ImageSource.camera),
+                icon: const Icon(Icons.photo_camera_outlined),
+                label: const Text('Camera'),
+              ),
+            ],
+          ),
           if (_error != null) ...[
             const SizedBox(height: TwineTokens.xs),
             Text(
@@ -1980,8 +1947,8 @@ class _PaidSheetState extends State<_PaidSheet> {
                 borderRadius: BorderRadius.circular(TwineTokens.radiusSm),
               ),
             ),
-            onPressed: _compressing || !ready ? null : _submit,
-            child: Text(widget.submitLabel),
+            onPressed: _compressing || picture == null ? null : _submit,
+            child: const Text('Send'),
           ),
         ],
       ),
@@ -2026,12 +1993,24 @@ class _PaidSheetState extends State<_PaidSheet> {
   }
 
   void _submit() {
-    if (widget.needsReceipt && _picture == null) {
-      setState(() => _error = 'Attach the receipt.');
+    final picture = _picture;
+    if (picture == null) {
+      setState(() => _error = 'Choose a photo.');
       return;
     }
-    Navigator.pop(context, _PaidInput(picture: _picture));
+    Navigator.pop(context, picture);
   }
+}
+
+TradeNote? _peerPhoto(List<TradeNote> thread, String me) {
+  final mine = me.toLowerCase();
+  for (final item in thread.reversed) {
+    if (item.kind != TradeNoteKind.paymentProof) continue;
+    final author = item.author?.toLowerCase();
+    if (author == mine) continue;
+    return item;
+  }
+  return null;
 }
 
 bool _showPayment(TwineTrade trade) {
@@ -2096,7 +2075,7 @@ String _disputeConfirmBody({required TradeSide? side, required String hours}) {
   final seal =
       'A solver takes the dispute, then this app seals the chat to that solver. The daemon cannot read it.';
   final timing =
-      'The solver decides within $hours. If that decision lands after the hold can no longer be paid, the CKB returns to the seller. A receipt means the seller still owes the fiat.';
+      'The solver decides within $hours. If that decision lands after the hold can no longer be paid, the CKB returns to the seller. If the fiat arrived, the seller still owes it.';
   switch (side) {
     case TradeSide.seller:
       return '$seal Without that record the solver cannot pay the buyer. $timing A finding that the buyer did not pay counts against them.';

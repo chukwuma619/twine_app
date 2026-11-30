@@ -567,7 +567,7 @@ _LinePreview? _preview(TradeNote note, bool incoming) {
     case TradeNoteKind.paymentDetails:
       return _LinePreview('Payment details', incoming: incoming);
     case TradeNoteKind.paymentProof:
-      return _LinePreview('Receipt', incoming: incoming);
+      return _LinePreview('Photo', incoming: incoming);
     case TradeNoteKind.status:
       final text = note.text?.trim();
       if (text == null || text.isEmpty) return null;

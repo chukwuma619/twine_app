@@ -159,7 +159,7 @@ class TwineMarket extends ChangeNotifier {
     );
   }
 
-  /// Sends a payment receipt photo to the trade thread.
+  /// Sends a photo to the trade thread. It does not mark the fiat as sent.
   Future<String?> sendReceipt(String tradeId, ReceiptDraft picture) {
     return _postReceipt(tradeId, picture);
   }
@@ -187,25 +187,13 @@ class TwineMarket extends ChangeNotifier {
     }
   }
 
-  /// Posts the receipt, then marks the trade paid with the payout invoice.
-  /// A receipt that is already on the thread is left there when the mark retries.
-  Future<String?> markPaid(
-    String tradeId, {
-    String invoice = '',
-    ReceiptDraft? picture,
-  }) async {
+  /// Tells the desk the buyer has sent the fiat. A photo in the chat is separate.
+  Future<String?> markPaid(String tradeId, {String invoice = ''}) async {
     final trade = book.trade(tradeId);
     if (trade == null) return 'That trade is not on this device yet.';
     final order = trade.orderId.isEmpty ? null : book.order(trade.orderId);
     if (sideOn(trade, accountPubkey, order) != TradeSide.buyer) {
       return 'The buyer marks the payment as sent.';
-    }
-    if (book.paymentProof(tradeId) == null) {
-      if (picture == null) return 'Attach the receipt.';
-      final posted = await _postReceipt(tradeId, picture);
-      if (posted != null) {
-        return 'The mark did not go out. $posted';
-      }
     }
     return fiatSent(tradeId, invoice);
   }
@@ -434,8 +422,9 @@ class TwineMarket extends ChangeNotifier {
     if (trade == null) return 'That trade is not on this device yet.';
     if (trade.phase.terminal) return 'This trade is finished.';
     final order = trade.orderId.isEmpty ? null : book.order(trade.orderId);
-    if (sideOn(trade, accountPubkey, order) != TradeSide.buyer) {
-      return 'The buyer sends the payment receipt.';
+    final side = sideOn(trade, accountPubkey, order);
+    if (side != TradeSide.buyer && side != TradeSide.seller) {
+      return 'Only the two people on this trade can send a photo.';
     }
     if (picture.bytes.isEmpty ||
         picture.bytes.length > maxReceiptBytes ||
@@ -463,7 +452,7 @@ class TwineMarket extends ChangeNotifier {
     } catch (_) {
       sending = false;
       if (!_stopped) notifyListeners();
-      return 'The receipt could not be stored.';
+      return 'The photo could not be stored.';
     }
     final file = ReceiptFile.tryParse({
       'urls': stored.urls,
@@ -475,7 +464,7 @@ class TwineMarket extends ChangeNotifier {
     if (file == null || file.sha256 != stored.sha256.toLowerCase()) {
       sending = false;
       if (!_stopped) notifyListeners();
-      return 'The receipt could not be stored.';
+      return 'The photo could not be stored.';
     }
     _rememberReceipt(file.sha256, picture.bytes);
     return _sendChatLocked(

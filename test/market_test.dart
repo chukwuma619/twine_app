@@ -298,9 +298,13 @@ void main() {
     await tester.tap(find.text("I've paid"));
     await tester.pumpAndSettle();
 
-    expect(find.text('Attach the receipt'), findsOneWidget);
-    expect(find.text('Photo library'), findsOneWidget);
-    expect(find.text('Camera'), findsOneWidget);
+    expect(find.text('Mark the payment as sent?'), findsOneWidget);
+    expect(
+      find.textContaining('after the money has left your account'),
+      findsOneWidget,
+    );
+    expect(find.text('Photo library'), findsNothing);
+    expect(find.text('Camera'), findsNothing);
     expect(find.text('Bank reference'), findsNothing);
     expect(find.textContaining('Fiber invoice'), findsNothing);
   });
@@ -791,7 +795,7 @@ void main() {
   });
 
   testWidgets(
-    'the seller is told to send the account and the buyer can attach a receipt',
+    'the seller is told to send the account and either person can attach a photo',
     (tester) async {
       final order = _order(maker: 'seller');
       final sellerMarket = _market(
@@ -824,6 +828,7 @@ void main() {
       );
       expect(find.text('Update payment details'), findsNothing);
       expect(find.text('Send'), findsNothing);
+      expect(find.byTooltip('Attach a photo'), findsOneWidget);
 
       await tester.tap(find.byTooltip('Trade details'));
       await tester.pumpAndSettle();
@@ -856,7 +861,7 @@ void main() {
         ),
       );
 
-      expect(find.byTooltip('Attach receipt'), findsOneWidget);
+      expect(find.byTooltip('Attach a photo'), findsOneWidget);
     },
   );
 
@@ -905,9 +910,26 @@ void main() {
     );
     seller.ready = true;
     seller.nostr.account = account;
+    expect(await seller.sendReceipt('trade-1', picture), isNull);
+
+    final stranger = _market(
+      pubkey: 'stranger',
+      trades: [
+        TwineTrade(
+          id: 'trade-1',
+          orderId: 'order-1',
+          phase: TradePhase.fiatSent,
+          updatedAt: DateTime.utc(2026, 10, 6),
+          sellerNostr: 'seller',
+          buyerNostr: account.publicKey,
+        ),
+      ],
+    );
+    stranger.ready = true;
+    stranger.nostr.account = account;
     expect(
-      await seller.sendReceipt('trade-1', picture),
-      'The buyer sends the payment receipt.',
+      await stranger.sendReceipt('trade-1', picture),
+      'Only the two people on this trade can send a photo.',
     );
   });
 }
