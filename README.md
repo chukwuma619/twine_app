@@ -23,8 +23,6 @@ A new install offers one public daemon. Replace the public key and relays if you
 
 ## Planned
 
-Not in the app yet. The daemon side of this list is in [PROPOSAL.md](https://github.com/chukwuma619/twine/blob/main/PROPOSAL.md).
-
 - Payment methods on a post, starting with NGN bank transfer and USD via Zelle, and a clock for that method's window as well as the hold.
 - A counterparty's public trade record: settled trades, completion rate, and typical time to pay or release.
 - Privacy mode, which uses a fresh Nostr key for a single trade.
