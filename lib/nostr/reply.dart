@@ -233,6 +233,8 @@ class Disputed {
     this.namesSolver = false,
     this.status,
     this.by,
+    this.question,
+    this.sealChallenge,
   });
 
   final String? solver;
@@ -246,6 +248,12 @@ class Disputed {
   /// `buyer`, `seller`, or `auto`.
   final String? by;
 
+  /// One question for this party. The daemon does not receive the answer.
+  final String? question;
+
+  /// Present only on the buyer's copy of a taken dispute.
+  final String? sealChallenge;
+
   static Disputed tryParse(Object? payload) {
     final map = _map(payload);
     if (map == null) return const Disputed();
@@ -254,6 +262,8 @@ class Disputed {
       namesSolver: map.containsKey('solver'),
       status: _text(map, 'status'),
       by: _text(map, 'by'),
+      question: _text(map, 'question'),
+      sealChallenge: _text(map, 'seal_challenge'),
     );
   }
 }

@@ -418,11 +418,15 @@ class TwineMarket extends ChangeNotifier {
       _sealedFor.remove(tradeId);
       return;
     }
+    final order = trade.orderId.isEmpty ? null : book.order(trade.orderId);
+    if (sideOn(trade, accountPubkey, order) != TradeSide.buyer) return;
+    final challenge = trade.sealChallenge?.trim();
+    if (challenge == null || challenge.isEmpty) return;
     if (counterparty(trade, accountPubkey) == null) return;
     if (_sealedFor[tradeId] == named || _sealing.contains(tradeId)) return;
     _sealing.add(tradeId);
     try {
-      final error = await _sendSeal(tradeId, named);
+      final error = await _sendSeal(tradeId, named, challenge);
       if (_stopped) return;
       if (error == null) {
         _sealedFor[tradeId] = named;
@@ -451,7 +455,11 @@ class TwineMarket extends ChangeNotifier {
     }
   }
 
-  Future<String?> _sendSeal(String tradeId, String solverPubkey) async {
+  Future<String?> _sendSeal(
+    String tradeId,
+    String solverPubkey,
+    String challenge,
+  ) async {
     final solver = TwineKeys.parsePublicKey(solverPubkey);
     if (solver == null) return 'The solver key could not be read.';
     final secret = nostr.account?.privateKey;
@@ -470,6 +478,7 @@ class TwineMarket extends ChangeNotifier {
         peerPubkey: peer,
         solverPubkey: solver,
         tradeId: tradeId,
+        challenge: challenge,
       );
     } on Nip44Exception catch (error) {
       return "This trade's chat could not be sealed for the solver. ${error.message}";

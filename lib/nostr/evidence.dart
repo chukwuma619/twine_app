@@ -8,11 +8,13 @@ String sealTradeChatKey({
   required String peerPubkey,
   required String solverPubkey,
   required String tradeId,
+  required String challenge,
 }) {
   final plain = jsonEncode({
     'v': 1,
     'trade_id': tradeId,
     'chat_key': tradeChatKeyHex(secretKey, peerPubkey, tradeId),
+    'challenge': challenge,
   });
   return nip44Encrypt(
     secretKey: secretKey,

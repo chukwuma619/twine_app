@@ -28,6 +28,7 @@ class TwineTrade {
     this.disputeStatus,
     this.disputeBy,
     this.resolution,
+    this.sealChallenge,
     this.paymentMethod,
     this.lockShannons,
     this.routingBudgetShannons,
@@ -75,6 +76,9 @@ class TwineTrade {
   /// `seller-release`, `solver-award`, `buyer-unpaid`, or `fiat-owed`.
   final String? resolution;
 
+  /// Challenge from the buyer's disputed reply. It goes inside the sealed chat.
+  final String? sealChallenge;
+
   /// Method label from the post. Public.
   final String? paymentMethod;
 
@@ -117,6 +121,8 @@ class TwineTrade {
     bool keepDisputeBy = true,
     String? resolution,
     bool keepResolution = true,
+    String? sealChallenge,
+    bool keepSealChallenge = true,
     String? paymentMethod,
     String? lockShannons,
     String? routingBudgetShannons,
@@ -154,6 +160,9 @@ class TwineTrade {
           : disputeStatus,
       disputeBy: keepDisputeBy ? (disputeBy ?? this.disputeBy) : disputeBy,
       resolution: keepResolution ? (resolution ?? this.resolution) : resolution,
+      sealChallenge: keepSealChallenge
+          ? (sealChallenge ?? this.sealChallenge)
+          : sealChallenge,
       paymentMethod: paymentMethod ?? this.paymentMethod,
       lockShannons: lockShannons ?? this.lockShannons,
       routingBudgetShannons:
@@ -188,6 +197,7 @@ class TwineTrade {
       'dispute_status': disputeStatus,
       'dispute_by': disputeBy,
       'resolution': resolution,
+      'seal_challenge': sealChallenge,
       'payment_method': paymentMethod,
       'lock_shannons': lockShannons,
       'routing_budget_shannons': routingBudgetShannons,
@@ -228,6 +238,7 @@ class TwineTrade {
       disputeStatus: _optional(map, 'dispute_status'),
       disputeBy: _optional(map, 'dispute_by'),
       resolution: _optional(map, 'resolution'),
+      sealChallenge: _optional(map, 'seal_challenge'),
       paymentMethod: _optional(map, 'payment_method'),
       lockShannons: _optional(map, 'lock_shannons'),
       routingBudgetShannons: _optional(map, 'routing_budget_shannons'),

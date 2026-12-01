@@ -43,6 +43,7 @@ void main() {
       peerPubkey: counterparty.publicKey,
       solverPubkey: solver.publicKey,
       tradeId: 'trade-1',
+      challenge: 'abc',
     );
     expect(blob.contains('paid'), isFalse);
     expect(blob.contains(sender.privateKey), isFalse);
@@ -55,6 +56,7 @@ void main() {
       ),
     );
     expect(plain['trade_id'], 'trade-1');
+    expect(plain['challenge'], 'abc');
     expect(
       plain['chat_key'],
       tradeChatKeyHex(sender.privateKey, counterparty.publicKey, 'trade-1'),

@@ -248,6 +248,9 @@ class TwineBook {
     final current = trade(tradeId);
     if (current == null) return;
     final status = disputed.status ?? disputeInitiated;
+    final clearedSolver =
+        disputed.namesSolver &&
+        (disputed.solver == null || disputed.solver!.trim().isEmpty);
     _putTrade(
       current.copyWith(
         updatedAt: _later(current.updatedAt, at),
@@ -256,6 +259,10 @@ class TwineBook {
         disputeStatus: status,
         disputeBy: disputed.by,
         keepDisputeBy: disputed.by == null,
+        sealChallenge: clearedSolver ? null : disputed.sealChallenge,
+        keepSealChallenge:
+            !clearedSolver &&
+            (disputed.sealChallenge == null || disputed.sealChallenge!.isEmpty),
       ),
     );
     if (!disputeIsOpen(status)) return;
@@ -266,6 +273,17 @@ class TwineBook {
         at: at,
         kind: TradeNoteKind.status,
         text: 'A dispute is open.',
+      ),
+    );
+    final question = disputed.question?.trim();
+    if (question == null || question.isEmpty) return;
+    addNote(
+      TradeNote(
+        id: 'question:$tradeId',
+        tradeId: tradeId,
+        at: at,
+        kind: TradeNoteKind.status,
+        text: question,
       ),
     );
   }
@@ -319,6 +337,7 @@ class TwineBook {
         disputeStatus: snapshot.disputeStatus ?? base.disputeStatus,
         disputeBy: snapshot.disputeBy ?? base.disputeBy,
         resolution: snapshot.resolution ?? base.resolution,
+        sealChallenge: base.sealChallenge,
         paymentMethod: snapshot.paymentMethod.isEmpty
             ? base.paymentMethod
             : snapshot.paymentMethod,
@@ -465,6 +484,7 @@ class TwineBook {
         disputeStatus: base.disputeStatus,
         disputeBy: base.disputeBy,
         resolution: base.resolution,
+        sealChallenge: base.sealChallenge,
         paymentMethod: (fiat?.paymentMethod.isNotEmpty ?? false)
             ? fiat!.paymentMethod
             : base.paymentMethod,

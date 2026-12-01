@@ -94,11 +94,20 @@ void main() {
       const TwineEnvelope(
         action: 'disputed',
         tradeId: 'trade-1',
-        payload: {'solver': 'solver-pk'},
+        payload: {
+          'solver': 'solver-pk',
+          'question': 'Did you send the fiat?',
+          'seal_challenge': 'abc',
+        },
       ),
       DateTime.utc(2026, 10, 6, 2),
     );
     expect(book.trade('trade-1')?.solver, 'solver-pk');
+    expect(book.trade('trade-1')?.sealChallenge, 'abc');
+    expect(
+      book.notes.any((note) => note.text == 'Did you send the fiat?'),
+      isTrue,
+    );
     book.applyReply(
       const TwineEnvelope(
         action: 'disputed',
@@ -108,6 +117,7 @@ void main() {
       DateTime.utc(2026, 10, 6, 3),
     );
     expect(book.trade('trade-1')?.solver, isNull);
+    expect(book.trade('trade-1')?.sealChallenge, isNull);
     book.applyReply(
       const TwineEnvelope(
         action: 'trades',
@@ -131,6 +141,38 @@ void main() {
       DateTime.utc(2026, 10, 6, 4),
     );
     expect(book.trade('trade-1')?.solver, 'solver-pk');
+    expect(book.trade('trade-1')?.sealChallenge, isNull);
+    book.applyReply(
+      const TwineEnvelope(
+        action: 'disputed',
+        tradeId: 'trade-1',
+        payload: {'solver': 'solver-pk', 'seal_challenge': 'next'},
+      ),
+      DateTime.utc(2026, 10, 6, 5),
+    );
+    book.applyReply(
+      const TwineEnvelope(
+        action: 'trades',
+        payload: {
+          'trades': [
+            {
+              'trade_id': 'trade-1',
+              'order_id': 'order-1',
+              'state': 'waiting-hold',
+              'dispute_status': 'in-progress',
+              'seller_nostr': 'seller',
+              'buyer_nostr': 'buyer',
+              'fiat_amount': '2500',
+              'fiat_currency': 'NGN',
+              'amount_shannons': '100000000',
+              'solver': 'solver-pk',
+            },
+          ],
+        },
+      ),
+      DateTime.utc(2026, 10, 6, 6),
+    );
+    expect(book.trade('trade-1')?.sealChallenge, 'next');
   });
 
   test('a refused release returns the trade to the phase it left', () {
