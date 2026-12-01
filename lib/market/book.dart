@@ -24,16 +24,19 @@ class TwineBook {
     List<TwineOrder>? orders,
     List<TwineTrade>? trades,
     List<TradeNote>? notes,
+    List<TradeNote>? solverNotes,
     this.fiberPubkey,
     this.fiberAddr,
     this.notice,
   }) : orders = [...?orders],
        trades = _newestFirst(trades),
-       notes = [...?notes];
+       notes = [...?notes],
+       solverNotes = [...?solverNotes];
 
   final List<TwineOrder> orders;
   final List<TwineTrade> trades;
   final List<TradeNote> notes;
+  final List<TradeNote> solverNotes;
   String? fiberPubkey;
   String? fiberAddr;
   String? notice;
@@ -69,6 +72,18 @@ class TwineBook {
     if (notes.any((item) => item.id == note.id)) return;
     notes.add(note);
     notes.sort((a, b) => a.at.compareTo(b.at));
+  }
+
+  List<TradeNote> solverThread(String tradeId) {
+    final lines = solverNotes.where((item) => item.tradeId == tradeId).toList();
+    lines.sort((a, b) => a.at.compareTo(b.at));
+    return lines;
+  }
+
+  void addSolverNote(TradeNote note) {
+    if (solverNotes.any((item) => item.id == note.id)) return;
+    solverNotes.add(note);
+    solverNotes.sort((a, b) => a.at.compareTo(b.at));
   }
 
   TwineTrade? openTradeFor(String orderId) {
@@ -228,12 +243,30 @@ class TwineBook {
 
   void _disputed(TwineEnvelope envelope, DateTime at) {
     final disputed = Disputed.tryParse(envelope.payload);
-    _move(
-      envelope,
-      at,
-      TradePhase.disputed,
-      solver: disputed.solver,
-      replaceSolver: disputed.namesSolver,
+    final tradeId = envelope.tradeId;
+    if (tradeId == null || tradeId.isEmpty) return;
+    final current = trade(tradeId);
+    if (current == null) return;
+    final status = disputed.status ?? disputeInitiated;
+    _putTrade(
+      current.copyWith(
+        updatedAt: _later(current.updatedAt, at),
+        solver: disputed.solver,
+        keepSolver: !disputed.namesSolver,
+        disputeStatus: status,
+        disputeBy: disputed.by,
+        keepDisputeBy: disputed.by == null,
+      ),
+    );
+    if (!disputeIsOpen(status)) return;
+    addNote(
+      TradeNote(
+        id: 'status:$tradeId:dispute',
+        tradeId: tradeId,
+        at: at,
+        kind: TradeNoteKind.status,
+        text: 'A dispute is open.',
+      ),
     );
   }
 
@@ -283,6 +316,9 @@ class TwineBook {
         solver: snapshot.namesSolver ? snapshot.solver : base.solver,
         solverWindowSecs: base.solverWindowSecs,
         record: snapshot.outcome ?? base.record,
+        disputeStatus: snapshot.disputeStatus ?? base.disputeStatus,
+        disputeBy: snapshot.disputeBy ?? base.disputeBy,
+        resolution: snapshot.resolution ?? base.resolution,
         paymentMethod: snapshot.paymentMethod.isEmpty
             ? base.paymentMethod
             : snapshot.paymentMethod,
@@ -426,6 +462,9 @@ class TwineBook {
         invoiceBy: need?.submitBy ?? base.invoiceBy,
         solver: replaceSolver ? solver : (solver ?? base.solver),
         record: base.record,
+        disputeStatus: base.disputeStatus,
+        disputeBy: base.disputeBy,
+        resolution: base.resolution,
         paymentMethod: (fiat?.paymentMethod.isNotEmpty ?? false)
             ? fiat!.paymentMethod
             : base.paymentMethod,
@@ -445,7 +484,8 @@ class TwineBook {
     if (recordLine(outcome) == null) return;
     final current = trade(tradeId);
     if (current == null || current.record != null) return;
-    _putTrade(current.copyWith(record: outcome));
+    final resolution = _payloadText(envelope.payload, 'resolution');
+    _putTrade(current.copyWith(record: outcome, resolution: resolution));
     _rememberRecord(tradeId, outcome, at);
   }
 
@@ -497,6 +537,7 @@ class TwineBook {
       'orders': [for (final item in orders) item.toJson()],
       'trades': [for (final item in trades) item.toJson()],
       'notes': [for (final item in notes) item.toJson()],
+      'solver_notes': [for (final item in solverNotes) item.toJson()],
     };
   }
 
@@ -506,9 +547,11 @@ class TwineBook {
     final orders = <TwineOrder>[];
     final trades = <TwineTrade>[];
     final notes = <TradeNote>[];
+    final solverNotes = <TradeNote>[];
     final rawOrders = map['orders'];
     final rawTrades = map['trades'];
     final rawNotes = map['notes'];
+    final rawSolverNotes = map['solver_notes'];
     if (rawOrders is List) {
       for (final item in rawOrders) {
         final order = TwineOrder.fromJson(item);
@@ -527,12 +570,19 @@ class TwineBook {
         if (note != null) notes.add(note);
       }
     }
+    if (rawSolverNotes is List) {
+      for (final item in rawSolverNotes) {
+        final note = TradeNote.fromJson(item);
+        if (note != null) solverNotes.add(note);
+      }
+    }
     final fiber = map['fiber_pubkey'];
     final notice = map['notice'];
     return TwineBook(
       orders: orders,
       trades: trades,
       notes: notes,
+      solverNotes: solverNotes,
       fiberPubkey: fiber is String && fiber.trim().isNotEmpty
           ? fiber.trim()
           : null,

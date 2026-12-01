@@ -52,7 +52,6 @@ String? tradeOutcome(TradePhase phase) {
     case TradePhase.fiatSent:
     case TradePhase.releasing:
     case TradePhase.awaitingInvoice:
-    case TradePhase.disputed:
       return null;
   }
 }

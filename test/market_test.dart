@@ -421,13 +421,24 @@ void main() {
     expect(closed.release, isFalse);
 
     final recorded = TradeActions.of(
-      phase: TradePhase.disputed,
+      phase: TradePhase.fiatSent,
       side: TradeSide.seller,
       hasHoldInvoice: true,
       record: 'unresolved',
+      disputeOpen: true,
       now: DateTime.utc(2026, 11, 8, 2),
     );
     expect(recorded.release, isFalse);
+
+    final during = TradeActions.of(
+      phase: TradePhase.waitingFiat,
+      side: TradeSide.seller,
+      hasHoldInvoice: true,
+      disputeOpen: true,
+      now: DateTime.utc(2026, 11, 8, 2),
+    );
+    expect(during.release, isTrue);
+    expect(during.dispute, isFalse);
   });
 
   test('dispute is hidden when the solver is absent', () {
@@ -547,6 +558,73 @@ void main() {
       find.text('No dispute support. This instance has no solver.'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('the solver thread shows the question and sends a reply', (
+    tester,
+  ) async {
+    final account = TwineAccount.generate();
+    final market = _market(
+      pubkey: account.publicKey,
+      trades: [
+        TwineTrade(
+          id: 'trade-1',
+          orderId: 'order-1',
+          phase: TradePhase.waitingFiat,
+          updatedAt: DateTime.utc(2026, 10, 6),
+          fiatAmount: '2500',
+          fiatCurrency: 'NGN',
+          sellerNostr: 'seller',
+          buyerNostr: account.publicKey,
+          solver: 'solver-pk',
+          disputeStatus: disputeInProgress,
+          disputeBy: 'buyer',
+        ),
+      ],
+    );
+    market.ready = true;
+    market.nostr.account = account;
+    market.book.addSolverNote(
+      TradeNote(
+        id: 'ask',
+        tradeId: 'trade-1',
+        at: DateTime.utc(2026, 10, 6, 1),
+        kind: TradeNoteKind.text,
+        author: 'solver-pk',
+        text: 'Did you send the fiat?',
+      ),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: TradePage(market: market, tradeId: 'trade-1'),
+      ),
+    );
+
+    expect(find.text('Did you send the fiat?'), findsOneWidget);
+    expect(
+      find.text(
+        'A solver is on this dispute. This trade\'s chat is sealed to them. The thread below stays between you and the solver.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Dispute'), findsNothing);
+    final field = find.byWidgetPredicate(
+      (widget) =>
+          widget is TextField &&
+          widget.decoration?.hintText == 'Message the solver',
+    );
+    expect(field, findsOneWidget);
+    await tester.ensureVisible(field);
+    await tester.enterText(field, 'Yes, I sent it.');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Yes, I sent it.'), findsOneWidget);
+    final sent = market.book.solverThread('trade-1');
+    expect(sent, hasLength(2));
+    expect(sent.last.text, 'Yes, I sent it.');
+    expect(sent.last.author, account.publicKey);
   });
 
   test('a cant-do for a post removes the local card', () {

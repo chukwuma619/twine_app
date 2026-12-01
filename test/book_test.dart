@@ -78,7 +78,8 @@ void main() {
     );
 
     final trade = book.trade('trade-1');
-    expect(trade?.phase, TradePhase.disputed);
+    expect(trade?.phase, TradePhase.fiatSent);
+    expect(disputeIsOpen(trade?.disputeStatus), isTrue);
     expect(
       trade?.releaseBy,
       DateTime.fromMillisecondsSinceEpoch(1700008100 * 1000, isUtc: true),
@@ -115,7 +116,8 @@ void main() {
             {
               'trade_id': 'trade-1',
               'order_id': 'order-1',
-              'state': 'disputed',
+              'state': 'waiting-hold',
+              'dispute_status': 'in-progress',
               'seller_nostr': 'seller',
               'buyer_nostr': 'buyer',
               'fiat_amount': '2500',

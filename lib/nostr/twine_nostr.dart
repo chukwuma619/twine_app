@@ -69,6 +69,13 @@ class TwineNostr {
     return _backend.sendChat(peerHex: peer, bodyJson: body.encode());
   }
 
+  Future<ChatEvent> sendSolverChat({
+    required String solverHex,
+    required ChatBody body,
+  }) {
+    return _backend.sendSolverChat(solverHex: solverHex, bodyJson: body.encode());
+  }
+
   Future<StoredReceipt> uploadReceipt({
     required String peer,
     required String tradeId,

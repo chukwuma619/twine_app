@@ -12,6 +12,7 @@ use crate::events::{ChatDto, FiberDto, OrderDto, RatesDto, ReceiptUpload, ReplyD
 use crate::keys::{keys_from_secret, require_websocket};
 use crate::kinds::{
     CKB_RATES_TAG, FIBER_NODE_TAG, KIND_ACTION, KIND_CHAT, KIND_CKB_RATES, KIND_FIBER_NODE,
+    KIND_SOLVER_CHAT,
     KIND_ORDER, KIND_TRADE_RECORD, SUB_ACTIONS, SUB_CHAT, SUB_CKB_RATES, SUB_FIBER, SUB_ORDERS,
     SUB_TRADE_RECORDS,
 };
@@ -153,6 +154,36 @@ pub async fn send_action(envelope_json: String) -> Result<()> {
         pool.outbox.enqueue(event).await;
     }
     Ok(())
+}
+
+pub async fn send_solver_chat(solver_hex: String, body_json: String) -> Result<ChatDto> {
+    let pool = pool()?;
+    let keys = pool.keys.lock().await.clone();
+    let solver = PublicKey::parse(solver_hex.trim()).context("invalid solver key")?;
+    let body: serde_json::Value = serde_json::from_str(&body_json)?;
+    let trade_id = body
+        .get("trade_id")
+        .and_then(|value| value.as_str())
+        .context("solver chat missing trade_id")?
+        .to_string();
+    if body.get("channel").and_then(|value| value.as_str()) != Some("solver") {
+        bail!("solver chat has to name its channel");
+    }
+    let ciphertext = crate::chat_key::encrypt_direct(&keys, &solver, &body_json)?;
+    let event = EventBuilder::new(Kind::from(KIND_SOLVER_CHAT), ciphertext)
+        .tag(Tag::public_key(solver))
+        .tag(Tag::hashtag(trade_id))
+        .finalize(&keys)?;
+    if let Err(error) = outbox::publish_first_ok(&pool.client, &event).await {
+        warn!(%error, "solver chat queued until a relay accepts it");
+        pool.outbox.enqueue(event.clone()).await;
+    }
+    Ok(ChatDto {
+        id: event.id.to_hex(),
+        author: event.pubkey.to_hex(),
+        created_at_secs: timestamp_secs(&event),
+        body_json,
+    })
 }
 
 pub async fn send_chat(peer_hex: String, body_json: String) -> Result<ChatDto> {
@@ -358,7 +389,7 @@ impl Pool {
             return Ok(());
         }
         let filter = Filter::new()
-            .kind(Kind::from(KIND_CHAT))
+            .kinds([Kind::from(KIND_CHAT), Kind::from(KIND_SOLVER_CHAT)])
             .pubkey(keys.public_key())
             .authors(pubkeys)
             .hashtags(trades);
@@ -392,6 +423,8 @@ impl Pool {
             self.handle_trade_record(event).await;
         } else if kind == KIND_CHAT {
             self.handle_chat(event).await;
+        } else if kind == KIND_SOLVER_CHAT {
+            self.handle_solver_chat(event).await;
         }
     }
 
@@ -493,10 +526,15 @@ impl Pool {
         if account != seller && account != buyer {
             return;
         }
+        let resolution = value
+            .get("resolution")
+            .and_then(|item| item.as_str())
+            .unwrap_or("")
+            .trim();
         let Ok(envelope_json) = serde_json::to_string(&serde_json::json!({
             "action": "trade-record",
             "trade_id": trade_id,
-            "payload": { "outcome": outcome },
+            "payload": { "outcome": outcome, "resolution": resolution },
         })) else {
             return;
         };
@@ -518,6 +556,24 @@ impl Pool {
             &trade_ids,
             event.content.as_str(),
         ) else {
+            return;
+        };
+        let _ = self.chats.send(ChatDto {
+            id: event.id.to_hex(),
+            author: event.pubkey.to_hex(),
+            created_at_secs: timestamp_secs(&event),
+            body_json: plaintext,
+        });
+    }
+
+    async fn handle_solver_chat(&self, event: Event) {
+        let keys = self.keys.lock().await.clone();
+        if event.verify().is_err() {
+            return;
+        }
+        let Ok(plaintext) =
+            crate::chat_key::decrypt_direct(&keys, &event.pubkey, event.content.as_str())
+        else {
             return;
         };
         let _ = self.chats.send(ChatDto {

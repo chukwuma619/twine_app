@@ -6,7 +6,6 @@ enum TradePhase {
   fiatSent('fiat-sent', 'Fiat sent'),
   releasing('releasing', 'Releasing'),
   awaitingInvoice('awaiting-invoice', 'Retry the invoice'),
-  disputed('disputed', 'Disputed'),
   refunding('refunding', 'Refunding'),
   settled('settled', 'Settled'),
   canceled('canceled', 'Canceled'),
@@ -30,7 +29,6 @@ enum TradePhase {
       case TradePhase.fiatSent:
       case TradePhase.releasing:
       case TradePhase.awaitingInvoice:
-      case TradePhase.disputed:
       case TradePhase.refunding:
         return false;
     }
@@ -57,7 +55,6 @@ bool canEnter(TradePhase? current, TradePhase next) {
       case TradePhase.waitingFiat:
       case TradePhase.fiatSent:
       case TradePhase.awaitingInvoice:
-      case TradePhase.disputed:
       case TradePhase.refunding:
       case TradePhase.settled:
       case TradePhase.canceled:
@@ -82,21 +79,25 @@ bool canEnter(TradePhase? current, TradePhase next) {
       return current == TradePhase.waitingHold ||
           current == TradePhase.waitingFiat;
     case TradePhase.releasing:
-      return current == TradePhase.fiatSent || current == TradePhase.disputed;
+      return current == TradePhase.fiatSent ||
+          current == TradePhase.awaitingInvoice ||
+          current == TradePhase.waitingFiat;
     case TradePhase.awaitingInvoice:
       return current == TradePhase.releasing ||
           current == TradePhase.fiatSent ||
-          current == TradePhase.waitingFiat ||
-          current == TradePhase.disputed;
-    case TradePhase.disputed:
-      return current == TradePhase.awaitingRoute ||
-          current == TradePhase.waitingFiat ||
-          current == TradePhase.fiatSent ||
-          current == TradePhase.awaitingInvoice;
+          current == TradePhase.waitingFiat;
     case TradePhase.refunding:
     case TradePhase.settled:
     case TradePhase.canceled:
     case TradePhase.expired:
       return true;
   }
+}
+
+const disputeInitiated = 'initiated';
+const disputeInProgress = 'in-progress';
+
+/// A dispute is open while a solver can still take it or decide it.
+bool disputeIsOpen(String? status) {
+  return status == disputeInitiated || status == disputeInProgress;
 }

@@ -228,12 +228,23 @@ class ReleaseDue {
 }
 
 class Disputed {
-  const Disputed({this.solver, this.namesSolver = false});
+  const Disputed({
+    this.solver,
+    this.namesSolver = false,
+    this.status,
+    this.by,
+  });
 
   final String? solver;
 
   /// True when the reply included `solver`, including `null` for nobody assigned.
   final bool namesSolver;
+
+  /// `initiated`, `in-progress`, or a closed status.
+  final String? status;
+
+  /// `buyer`, `seller`, or `auto`.
+  final String? by;
 
   static Disputed tryParse(Object? payload) {
     final map = _map(payload);
@@ -241,6 +252,8 @@ class Disputed {
     return Disputed(
       solver: _text(map, 'solver'),
       namesSolver: map.containsKey('solver'),
+      status: _text(map, 'status'),
+      by: _text(map, 'by'),
     );
   }
 }
@@ -266,6 +279,9 @@ class TradeSnapshot {
     this.paymentMethod = '',
     this.solver,
     this.namesSolver = false,
+    this.disputeStatus,
+    this.disputeBy,
+    this.resolution,
   });
 
   final String tradeId;
@@ -289,6 +305,9 @@ class TradeSnapshot {
 
   /// True when the snapshot included `solver`, including `null`.
   final bool namesSolver;
+  final String? disputeStatus;
+  final String? disputeBy;
+  final String? resolution;
 
   static TradeSnapshot? tryParse(Object? value) {
     final map = _map(value);
@@ -331,6 +350,9 @@ class TradeSnapshot {
       paymentMethod: _text(map, 'payment_method') ?? '',
       solver: _text(map, 'solver'),
       namesSolver: map.containsKey('solver'),
+      disputeStatus: _text(map, 'dispute_status'),
+      disputeBy: _text(map, 'dispute_by'),
+      resolution: _text(map, 'resolution'),
     );
   }
 }

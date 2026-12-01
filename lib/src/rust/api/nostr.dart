@@ -30,6 +30,14 @@ Future<ChatDto> sendChat({required String peerHex, required String bodyJson}) =>
       bodyJson: bodyJson,
     );
 
+Future<ChatDto> sendSolverChat({
+  required String solverHex,
+  required String bodyJson,
+}) => RustLib.instance.api.crateApiNostrSendSolverChat(
+  solverHex: solverHex,
+  bodyJson: bodyJson,
+);
+
 Future<ReceiptUpload> uploadReceipt({
   required String peerHex,
   required String tradeId,

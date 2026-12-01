@@ -37,6 +37,11 @@ abstract class TwineRelayBackend {
     required String bodyJson,
   });
 
+  Future<ChatEvent> sendSolverChat({
+    required String solverHex,
+    required String bodyJson,
+  });
+
   Future<StoredReceipt> uploadReceipt({
     required String peerHex,
     required String tradeId,
@@ -112,6 +117,14 @@ class FakeRelayBackend implements TwineRelayBackend {
   @override
   Future<void> sendAction(String envelopeJson) async {
     TwineEnvelope.tryDecode(envelopeJson);
+  }
+
+  @override
+  Future<ChatEvent> sendSolverChat({
+    required String solverHex,
+    required String bodyJson,
+  }) {
+    return sendChat(peerHex: solverHex, bodyJson: bodyJson);
   }
 
   @override
@@ -265,6 +278,27 @@ class FrbRelayBackend implements TwineRelayBackend {
     try {
       final dto = await rust_nostr.sendChat(
         peerHex: peerHex,
+        bodyJson: bodyJson,
+      );
+      final event = ChatEvent.fromDto(dto);
+      if (event == null) {
+        throw TwineRelayException('Could not sign the message.');
+      }
+      return event;
+    } catch (error) {
+      if (error is TwineRelayException) rethrow;
+      throw TwineRelayException(error.toString());
+    }
+  }
+
+  @override
+  Future<ChatEvent> sendSolverChat({
+    required String solverHex,
+    required String bodyJson,
+  }) async {
+    try {
+      final dto = await rust_nostr.sendSolverChat(
+        solverHex: solverHex,
         bodyJson: bodyJson,
       );
       final event = ChatEvent.fromDto(dto);

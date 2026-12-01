@@ -10,6 +10,7 @@ class ChatBody {
     this.text,
     this.amount,
     this.file,
+    this.channel,
   });
 
   final String tradeId;
@@ -17,6 +18,9 @@ class ChatBody {
   final String? text;
   final String? amount;
   final ReceiptFile? file;
+
+  /// `solver` for the private solver thread. Absent on the trade thread.
+  final String? channel;
 
   String encode() {
     return jsonEncode({
@@ -26,6 +30,7 @@ class ChatBody {
       'text': text,
       'amount': amount,
       'file': file?.toJson(),
+      if (channel != null) 'channel': channel,
     });
   }
 
@@ -51,6 +56,7 @@ class ChatBody {
       text: _optional(map, 'text'),
       amount: _optional(map, 'amount'),
       file: file,
+      channel: _optional(map, 'channel'),
     );
   }
 

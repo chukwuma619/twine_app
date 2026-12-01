@@ -25,6 +25,9 @@ class TwineTrade {
     this.solver,
     this.solverWindowSecs,
     this.record,
+    this.disputeStatus,
+    this.disputeBy,
+    this.resolution,
     this.paymentMethod,
     this.lockShannons,
     this.routingBudgetShannons,
@@ -63,6 +66,15 @@ class TwineTrade {
   /// Public outcome: `settled`, `fiat-owed`, `buyer-unpaid`, or `unresolved`.
   final String? record;
 
+  /// `initiated` or `in-progress` while open. A later value is how it ended.
+  final String? disputeStatus;
+
+  /// `buyer`, `seller`, or `auto`.
+  final String? disputeBy;
+
+  /// `seller-release`, `solver-award`, `buyer-unpaid`, or `fiat-owed`.
+  final String? resolution;
+
   /// Method label from the post. Public.
   final String? paymentMethod;
 
@@ -95,9 +107,16 @@ class TwineTrade {
     DateTime? releaseBy,
     DateTime? invoiceBy,
     String? solver,
+    bool keepSolver = true,
     int? solverWindowSecs,
     String? record,
     bool keepRecord = true,
+    String? disputeStatus,
+    bool keepDisputeStatus = true,
+    String? disputeBy,
+    bool keepDisputeBy = true,
+    String? resolution,
+    bool keepResolution = true,
     String? paymentMethod,
     String? lockShannons,
     String? routingBudgetShannons,
@@ -127,9 +146,14 @@ class TwineTrade {
       payBy: payBy ?? (keepClocks ? this.payBy : null),
       releaseBy: releaseBy ?? (keepClocks ? this.releaseBy : null),
       invoiceBy: invoiceBy ?? (keepClocks ? this.invoiceBy : null),
-      solver: solver ?? this.solver,
+      solver: keepSolver ? (solver ?? this.solver) : solver,
       solverWindowSecs: solverWindowSecs ?? this.solverWindowSecs,
       record: keepRecord ? (record ?? this.record) : record,
+      disputeStatus: keepDisputeStatus
+          ? (disputeStatus ?? this.disputeStatus)
+          : disputeStatus,
+      disputeBy: keepDisputeBy ? (disputeBy ?? this.disputeBy) : disputeBy,
+      resolution: keepResolution ? (resolution ?? this.resolution) : resolution,
       paymentMethod: paymentMethod ?? this.paymentMethod,
       lockShannons: lockShannons ?? this.lockShannons,
       routingBudgetShannons:
@@ -161,6 +185,9 @@ class TwineTrade {
       'solver': solver,
       'solver_window_secs': solverWindowSecs,
       'record': record,
+      'dispute_status': disputeStatus,
+      'dispute_by': disputeBy,
+      'resolution': resolution,
       'payment_method': paymentMethod,
       'lock_shannons': lockShannons,
       'routing_budget_shannons': routingBudgetShannons,
@@ -198,6 +225,9 @@ class TwineTrade {
       solver: _optional(map, 'solver'),
       solverWindowSecs: _whole(map['solver_window_secs']),
       record: _optional(map, 'record'),
+      disputeStatus: _optional(map, 'dispute_status'),
+      disputeBy: _optional(map, 'dispute_by'),
+      resolution: _optional(map, 'resolution'),
       paymentMethod: _optional(map, 'payment_method'),
       lockShannons: _optional(map, 'lock_shannons'),
       routingBudgetShannons: _optional(map, 'routing_budget_shannons'),

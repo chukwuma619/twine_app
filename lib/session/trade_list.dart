@@ -386,7 +386,12 @@ class _TradeTile extends StatelessWidget {
     final peer = _peer(trade, row.market);
     final recorded = recordLabel(trade.record);
     final when = _when(trade.updatedAt, now);
-    final statusColor = _statusColor(scheme, trade.phase, yourMove);
+    final statusColor = _statusColor(
+      scheme,
+      trade.phase,
+      yourMove,
+      disputeOpen: disputeIsOpen(trade.disputeStatus),
+    );
 
     return Material(
       color: Colors.transparent,
@@ -585,6 +590,7 @@ bool _yourMove(TwineTrade trade, TradeSide? side, bool? solverAvailable) {
     releaseBy: trade.releaseBy,
     solverWindowSecs: trade.solverWindowSecs,
     record: trade.record,
+    disputeOpen: disputeIsOpen(trade.disputeStatus),
   );
   return actions.payHold ||
       actions.submitInvoice ||
@@ -606,7 +612,6 @@ _Bucket _bucket(TradePhase phase) {
     case TradePhase.fiatSent:
     case TradePhase.releasing:
     case TradePhase.awaitingInvoice:
-    case TradePhase.disputed:
     case TradePhase.refunding:
       return _Bucket.active;
   }
@@ -695,10 +700,14 @@ String _when(DateTime at, DateTime now) {
   return '${local.day} $month ${local.year}';
 }
 
-Color _statusColor(ColorScheme scheme, TradePhase phase, bool yourMove) {
+Color _statusColor(
+  ColorScheme scheme,
+  TradePhase phase,
+  bool yourMove, {
+  bool disputeOpen = false,
+}) {
+  if (disputeOpen) return scheme.error;
   switch (phase) {
-    case TradePhase.disputed:
-      return scheme.error;
     case TradePhase.settled:
       return _settled;
     case TradePhase.waitingInvoice:

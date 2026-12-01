@@ -22,6 +22,10 @@ pub async fn send_chat(peer_hex: String, body_json: String) -> Result<ChatDto> {
     crate::pool::send_chat(peer_hex, body_json).await
 }
 
+pub async fn send_solver_chat(solver_hex: String, body_json: String) -> Result<ChatDto> {
+    crate::pool::send_solver_chat(solver_hex, body_json).await
+}
+
 pub async fn upload_receipt(
     peer_hex: String,
     trade_id: String,

@@ -61,6 +61,7 @@ class TradeActions {
     int? solverWindowSecs,
     String? record,
     DateTime? now,
+    bool disputeOpen = false,
   }) {
     final releaseClosed = solverWindowClosed(
       releaseBy: releaseBy,
@@ -80,13 +81,18 @@ class TradeActions {
       sendFiat:
           side == TradeSide.buyer &&
           (phase == TradePhase.waitingFiat ||
-              phase == TradePhase.awaitingInvoice ||
-              phase == TradePhase.disputed),
+              phase == TradePhase.awaitingInvoice),
       release:
           side == TradeSide.seller &&
-          (phase == TradePhase.fiatSent || phase == TradePhase.disputed) &&
-          !releaseClosed,
-      dispute: _canDispute(phase) && side != null && solverAvailable != false,
+          !releaseClosed &&
+          (phase == TradePhase.fiatSent ||
+              phase == TradePhase.awaitingInvoice ||
+              (disputeOpen && phase == TradePhase.waitingFiat)),
+      dispute:
+          !disputeOpen &&
+          _canDispute(phase) &&
+          side != null &&
+          solverAvailable != false,
       cancel:
           (phase == TradePhase.waitingInvoice ||
               phase == TradePhase.waitingHold) &&
@@ -117,7 +123,6 @@ bool _canDispute(TradePhase phase) {
     case TradePhase.waitingInvoice:
     case TradePhase.waitingHold:
     case TradePhase.releasing:
-    case TradePhase.disputed:
     case TradePhase.refunding:
     case TradePhase.settled:
     case TradePhase.canceled:

@@ -147,6 +147,49 @@ class TwineMarket extends ChangeNotifier {
     return null;
   }
 
+  Future<String?> sendSolver(String tradeId, String text) async {
+    final trade = book.trade(tradeId);
+    if (trade == null) return 'That trade is not on this device yet.';
+    if (!disputeIsOpen(trade.disputeStatus)) return 'This dispute is closed.';
+    final solver = trade.solver?.trim();
+    if (solver == null || solver.isEmpty) {
+      return 'No solver is on this dispute yet.';
+    }
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) return 'Write a message.';
+    if (trimmed.length > maxChatText) return 'That message is too long.';
+    if (!ready) return 'The book is still opening.';
+    if (sending) return 'Wait for the current request to finish.';
+    if (nostr.account == null) return 'This account is not open yet.';
+    sending = true;
+    notifyListeners();
+    try {
+      final event = await nostr.sendSolverChat(
+        solverHex: solver,
+        body: ChatBody(
+          tradeId: tradeId,
+          kind: TradeNoteKind.text,
+          text: trimmed,
+          channel: 'solver',
+        ),
+      );
+      final author = event.author.isEmpty
+          ? nostr.account!.publicKey
+          : event.author;
+      book.addSolverNote(
+        event.body.noteFor(id: event.id, author: author, at: event.createdAt),
+      );
+      sending = false;
+      if (!_stopped) notifyListeners();
+      await _persist();
+      return null;
+    } catch (error) {
+      sending = false;
+      if (!_stopped) notifyListeners();
+      return error.toString();
+    }
+  }
+
   Future<String?> sendChat(String tradeId, String text) async {
     final trade = book.trade(tradeId);
     if (trade == null) return 'That trade is not on this device yet.';
@@ -302,6 +345,21 @@ class TwineMarket extends ChangeNotifier {
   void _onChat(ChatEvent event) {
     final trade = book.trade(event.body.tradeId);
     if (trade == null) return;
+    if (event.body.channel == 'solver') {
+      final solver = trade.solver?.trim().toLowerCase();
+      if (solver == null || solver != event.author.toLowerCase()) return;
+      book.addSolverNote(
+        event.body.noteFor(
+          id: event.id,
+          author: event.author,
+          at: event.createdAt,
+        ),
+      );
+      if (_stopped) return;
+      notifyListeners();
+      unawaited(_persist());
+      return;
+    }
     final peer = counterparty(trade, accountPubkey);
     if (peer == null || peer.toLowerCase() != event.author.toLowerCase()) {
       return;
@@ -330,6 +388,8 @@ class TwineMarket extends ChangeNotifier {
       final peer = counterparty(trade, accountPubkey);
       if (peer == null) continue;
       authors.add(peer);
+      final solver = trade.solver?.trim();
+      if (solver != null && solver.isNotEmpty) authors.add(solver);
       trades.add(trade.id);
     }
     nostr.watchTradeChat(
@@ -342,7 +402,7 @@ class TwineMarket extends ChangeNotifier {
   Future<void> _sealOpenDisputes() async {
     final ids = [
       for (final trade in book.trades)
-        if (trade.phase == TradePhase.disputed) trade.id,
+        if (disputeIsOpen(trade.disputeStatus)) trade.id,
     ];
     for (final id in ids) {
       if (_stopped) return;

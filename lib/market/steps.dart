@@ -58,8 +58,6 @@ String tradeTitle(TradePhase phase, TradeSide? side) {
         case null:
           return 'Waiting for the same invoice';
       }
-    case TradePhase.disputed:
-      return 'Disputed';
     case TradePhase.refunding:
       return 'Returning the CKB';
     case TradePhase.settled:

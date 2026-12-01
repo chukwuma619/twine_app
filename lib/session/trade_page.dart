@@ -21,7 +21,7 @@ import '../ui/twine_tokens.dart';
 import 'market.dart';
 import 'notice_bar.dart';
 
-enum _Work { paid, invoice, chat, photo, release, dispute, cancel }
+enum _Work { paid, invoice, chat, photo, release, dispute, solver, cancel }
 
 class TradePage extends StatefulWidget {
   const TradePage({
@@ -140,6 +140,7 @@ class _TradePageState extends State<TradePage> {
           releaseBy: trade.releaseBy,
           solverWindowSecs: trade.solverWindowSecs,
           record: trade.record,
+          disputeOpen: disputeIsOpen(trade.disputeStatus),
         );
         final proof = _peerPhoto(
           widget.market.book.thread(trade.id),
@@ -516,7 +517,7 @@ class _TradePageState extends State<TradePage> {
         side == TradeSide.seller &&
         (trade.phase == TradePhase.waitingFiat ||
             trade.phase == TradePhase.fiatSent ||
-            trade.phase == TradePhase.disputed)) {
+            disputeIsOpen(trade.disputeStatus))) {
       add(
         _ReceiptCard(
           proof: proof,
@@ -530,8 +531,21 @@ class _TradePageState extends State<TradePage> {
     if (trade.phase == TradePhase.releasing) {
       add(const Text('Sending the CKB to the invoice on file.'));
     }
-    if (trade.phase == TradePhase.disputed) {
+    if (disputeIsOpen(trade.disputeStatus)) {
       add(Text(_disputeLine(trade)));
+      final solver = trade.solver?.trim();
+      if (solver != null && solver.isNotEmpty) {
+        add(
+          _SolverThread(
+            notes: widget.market.book.solverThread(trade.id),
+            busy: _busy == _Work.solver,
+            onSend: (text) => _sendSolver(trade, text),
+          ),
+        );
+      }
+    } else if (trade.disputeStatus != null) {
+      final closed = _closedDisputeLine(trade);
+      if (closed != null) add(Text(closed));
     }
     if (children.isEmpty) return null;
     return Column(
@@ -972,7 +986,7 @@ class _TradePageState extends State<TradePage> {
       return 'The check found no route. Get inbound on this wallet, then paste the same invoice. Do not send fiat yet.';
     }
     if (trade.phase == TradePhase.awaitingInvoice ||
-        trade.phase == TradePhase.disputed) {
+        disputeIsOpen(trade.disputeStatus)) {
       return 'Paste the same invoice. A new hash cannot settle the hold.';
     }
     final amount = trade.amountShannons == null
@@ -1149,6 +1163,10 @@ class _TradePageState extends State<TradePage> {
     await _run(_Work.dispute, () => widget.market.dispute(trade.id));
   }
 
+  Future<void> _sendSolver(TwineTrade trade, String text) async {
+    await _run(_Work.solver, () => widget.market.sendSolver(trade.id, text));
+  }
+
   Future<void> _release(TwineTrade trade) async {
     if (_busy != null || widget.market.sending) return;
     final ckb = trade.amountShannons == null
@@ -1212,7 +1230,6 @@ class _PhaseSteps extends StatelessWidget {
       case TradePhase.fiatSent:
       case TradePhase.releasing:
       case TradePhase.awaitingInvoice:
-      case TradePhase.disputed:
         return 3;
       case TradePhase.settled:
         return 4;
@@ -2045,10 +2062,13 @@ String? _fiatSentLine(TwineTrade trade, TradeSide? side) {
     return 'The solver window has ended. The CKB returns to the seller.';
   }
   if (_releaseMissed(trade)) {
-    if (side == TradeSide.seller) {
-      return 'The release window has passed. The buyer can open a dispute.';
+    if (disputeIsOpen(trade.disputeStatus)) {
+      return 'A dispute is open. The solver can read this trade\'s chat once it is sealed.';
     }
-    return 'The seller has not released. Open a dispute so the solver can read this trade\'s chat. The solver cannot pay you without it.';
+    if (side == TradeSide.seller) {
+      return 'The release window has passed. A dispute opens on its own.';
+    }
+    return 'The seller has not released. A dispute opens on its own so the solver can read this trade\'s chat.';
   }
   if (side == TradeSide.seller) {
     return 'The buyer says they paid. Release the CKB after the money is in your account.';
@@ -2088,9 +2108,80 @@ String _disputeConfirmBody({required TradeSide? side, required String hours}) {
 String _disputeLine(TwineTrade trade) {
   final solver = trade.solver?.trim();
   if (solver == null || solver.isEmpty) {
-    return 'Waiting for a solver to take this dispute. The chat is sealed once they do.';
+    return 'A dispute is open. Waiting for a solver. This trade\'s chat is sealed once they take it.';
   }
-  return 'This chat is sealed to the solver. The daemon cannot read it.';
+  return 'A solver is on this dispute. This trade\'s chat is sealed to them. The thread below stays between you and the solver.';
+}
+
+String? _closedDisputeLine(TwineTrade trade) {
+  switch (trade.resolution ?? trade.disputeStatus) {
+    case 'seller-release':
+    case 'released':
+      return 'The seller released during the dispute.';
+    case 'solver-award':
+    case 'awarded':
+      return 'The solver awarded the buyer.';
+    case 'buyer-unpaid':
+      return 'The solver found the buyer had not paid.';
+    case 'fiat-owed':
+      return 'The window ended. The seller still owes the fiat.';
+    default:
+      return null;
+  }
+}
+
+class _SolverThread extends StatefulWidget {
+  const _SolverThread({
+    required this.notes,
+    required this.busy,
+    required this.onSend,
+  });
+
+  final List<TradeNote> notes;
+  final bool busy;
+  final Future<void> Function(String text) onSend;
+
+  @override
+  State<_SolverThread> createState() => _SolverThreadState();
+}
+
+class _SolverThreadState extends State<_SolverThread> {
+  final _text = TextEditingController();
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final note in widget.notes)
+          if ((note.text ?? '').trim().isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(note.text!.trim()),
+            ),
+        const SizedBox(height: 8),
+        TextField(
+          controller: _text,
+          enabled: !widget.busy,
+          decoration: const InputDecoration(hintText: 'Message the solver'),
+          onSubmitted: widget.busy ? null : _submit,
+        ),
+      ],
+    );
+  }
+
+  void _submit(String value) {
+    final text = value.trim();
+    if (text.isEmpty) return;
+    _text.clear();
+    widget.onSend(text);
+  }
 }
 
 Future<bool> _confirm(BuildContext context, String title, String body) async {
@@ -2542,19 +2633,21 @@ List<String> _timing(TwineTrade trade, TradeSide? side, DateTime now) {
       }
     }
     if ((trade.phase == TradePhase.fiatSent ||
-            trade.phase == TradePhase.disputed) &&
+            disputeIsOpen(trade.disputeStatus)) &&
         _windowClosed(trade, now)) {
       lines.add('The solver window has ended. The CKB returns to the seller.');
     } else if (trade.phase == TradePhase.fiatSent &&
         _releaseMissed(trade, now)) {
       lines.add(
-        side == TradeSide.buyer
-            ? 'The seller missed the release window. Open a dispute so the solver can read this trade\'s chat.'
-            : 'The release window has passed. The buyer can open a dispute.',
+        disputeIsOpen(trade.disputeStatus)
+            ? 'A dispute is open.'
+            : side == TradeSide.buyer
+            ? 'The seller missed the release window. A dispute opens on its own.'
+            : 'The release window has passed. A dispute opens on its own.',
       );
     } else if (trade.releaseBy != null &&
         (trade.phase == TradePhase.fiatSent ||
-            trade.phase == TradePhase.disputed)) {
+            disputeIsOpen(trade.disputeStatus))) {
       lines.add('Release window: ${remainingLabel(trade.releaseBy!, now)}.');
     } else if (trade.phase == TradePhase.waitingFiat) {
       lines.add('After payment, the seller has 2 hours to release.');

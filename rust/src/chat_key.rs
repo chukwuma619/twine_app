@@ -18,6 +18,21 @@ use sha2::Sha256;
 const TRADE_CHAT_INFO: &str = "twine:chat:v1:";
 const MAX_TRADE_ID: usize = 128;
 
+pub fn encrypt_direct(keys: &Keys, peer: &PublicKey, plaintext: &str) -> Result<String> {
+    nostr::nips::nip44::encrypt(
+        keys.secret_key(),
+        peer,
+        plaintext,
+        nostr::nips::nip44::Version::V2,
+    )
+    .map_err(|error| anyhow!("solver chat: {error}"))
+}
+
+pub fn decrypt_direct(keys: &Keys, author: &PublicKey, payload: &str) -> Result<String> {
+    nostr::nips::nip44::decrypt(keys.secret_key(), author, payload)
+        .map_err(|error| anyhow!("solver chat: {error}"))
+}
+
 pub fn encrypt_message(
     keys: &Keys,
     peer: &PublicKey,
