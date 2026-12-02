@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:twine_app/nostr/daemon.dart';
-import 'package:twine_app/twine_logo.dart';
+import 'package:twine_app/ui/twine_logo.dart';
 
 class DaemonPage extends StatefulWidget {
   const DaemonPage({

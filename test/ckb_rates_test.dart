@@ -5,8 +5,8 @@ import 'package:twine_app/nostr/ckb_rates.dart';
 import 'package:twine_app/nostr/order.dart';
 import 'package:twine_app/nostr/twine_nostr.dart';
 import 'package:twine_app/session/market.dart';
-import 'package:twine_app/session/market_page.dart';
-import 'package:twine_app/session/post_page.dart';
+import 'package:twine_app/pages/market_page.dart';
+import 'package:twine_app/pages/post_page.dart';
 import 'package:twine_app/store/book_store.dart';
 
 void main() {

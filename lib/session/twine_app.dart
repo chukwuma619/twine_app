@@ -8,16 +8,16 @@ import 'package:twine_app/store/account_store.dart';
 import 'package:twine_app/store/book_store.dart';
 import 'package:twine_app/store/daemon_store.dart';
 
+import '../pages/backup_page.dart';
+import '../pages/daemon_page.dart';
+import '../pages/login_page.dart';
+import '../pages/market_page.dart';
+import '../pages/signed_in_page.dart';
+import '../push/push_service.dart';
+import '../push/push_wake.dart';
 import '../ui/twine_tokens.dart';
-import 'backup_page.dart';
-import 'daemon_page.dart';
-import 'login_page.dart';
-import 'market_page.dart';
-import 'push_service.dart';
-import 'push_wake.dart';
 import 'resume_latch.dart';
 import 'session.dart';
-import 'signed_in_page.dart';
 
 class TwineApp extends StatefulWidget {
   const TwineApp({

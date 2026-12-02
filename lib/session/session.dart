@@ -6,7 +6,7 @@ import 'package:twine_app/nostr/daemon.dart';
 import 'package:twine_app/nostr/fiber_node.dart';
 import 'package:twine_app/nostr/keys.dart';
 import 'package:twine_app/nostr/twine_nostr.dart';
-import 'package:twine_app/session/push_service.dart';
+import 'package:twine_app/push/push_service.dart';
 import 'package:twine_app/store/account_store.dart';
 import 'package:twine_app/store/book_store.dart';
 import 'package:twine_app/store/daemon_store.dart';

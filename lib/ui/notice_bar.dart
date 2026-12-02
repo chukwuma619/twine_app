@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../ui/twine_tokens.dart';
+import 'twine_tokens.dart';
 
 /// A refusal shown once at the top of the screen. It leaves on its own, and
 /// the close control dismisses it sooner. The bottom navigation stays usable.

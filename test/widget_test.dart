@@ -7,7 +7,7 @@ import 'package:twine_app/nostr/twine_nostr.dart';
 import 'package:twine_app/store/account_store.dart';
 import 'package:twine_app/store/daemon_store.dart';
 import 'package:twine_app/session/session.dart';
-import 'package:twine_app/session/signed_in_page.dart';
+import 'package:twine_app/pages/signed_in_page.dart';
 import 'package:twine_app/session/twine_app.dart';
 import 'package:twine_app/store/book_store.dart';
 

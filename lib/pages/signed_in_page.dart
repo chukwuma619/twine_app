@@ -4,7 +4,7 @@ import 'package:twine_app/market/channel.dart';
 import 'package:twine_app/nostr/account.dart';
 import 'package:twine_app/nostr/daemon.dart';
 import 'package:twine_app/nostr/fiber_node.dart';
-import 'package:twine_app/twine_logo.dart';
+import 'package:twine_app/ui/twine_logo.dart';
 
 class SignedInPage extends StatelessWidget {
   const SignedInPage({

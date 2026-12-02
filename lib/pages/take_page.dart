@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 import '../market/amount.dart';
 import '../nostr/order.dart';
 import '../nostr/request.dart';
+import '../session/market.dart';
 import '../ui/twine_tokens.dart';
-import 'market.dart';
 
 class _InvoiceQuote {
   const _InvoiceQuote(this.invoiceCkb, this.buyerHalfCkb);

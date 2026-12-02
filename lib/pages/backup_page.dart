@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:twine_app/twine_logo.dart';
+import 'package:twine_app/ui/twine_logo.dart';
 
 class BackupPage extends StatefulWidget {
   const BackupPage({

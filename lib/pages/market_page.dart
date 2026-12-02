@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:twine_app/twine_logo.dart';
+import 'package:twine_app/ui/twine_logo.dart';
 
 import '../market/role.dart';
 import '../nostr/order.dart';
+import '../session/market.dart';
+import '../ui/notice_bar.dart';
 import '../ui/twine_tokens.dart';
 import 'fiber_guide.dart';
-import 'market.dart';
-import 'notice_bar.dart';
 import 'post_page.dart';
 import 'take_page.dart';
 import 'trade_list.dart';

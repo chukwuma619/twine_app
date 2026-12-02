@@ -12,8 +12,8 @@ import '../market/steps.dart';
 import '../market/trade.dart';
 import '../nostr/keys.dart';
 import '../nostr/order.dart';
+import '../session/market.dart';
 import '../ui/twine_tokens.dart';
-import 'market.dart';
 import 'trade_page.dart';
 
 const _settled = Color(0xFF067647);

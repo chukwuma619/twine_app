@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:twine_app/nostr/daemon.dart';
-import 'package:twine_app/session/push_options.dart';
+import 'package:twine_app/push/push_options.dart';
 
 void main() {
   test('push url defaults to the official doorbell', () {

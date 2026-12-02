@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:twine_app/nostr/twine_nostr.dart';
-import 'package:twine_app/session/push_service.dart';
-import 'package:twine_app/session/push_wake.dart';
+import 'package:twine_app/push/push_service.dart';
+import 'package:twine_app/push/push_wake.dart';
 import 'package:twine_app/session/twine_app.dart';
 import 'package:twine_app/src/rust/frb_generated.dart';
 import 'package:twine_app/store/account_store.dart';

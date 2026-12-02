@@ -1,7 +1,7 @@
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:twine_app/session/push_wake.dart';
+import 'package:twine_app/push/push_wake.dart';
 
 void main() {
   test('a doorbell is consumed once', () {
