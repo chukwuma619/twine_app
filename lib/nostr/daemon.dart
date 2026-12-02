@@ -2,7 +2,7 @@ import 'keys.dart';
 
 /// The daemon a new install offers. A person can replace it before connecting.
 const officialDaemonNpub =
-    'npub1avxxz0xj3pgxugrr9s9e56xsfhw0f3slgrusw3960s4ak8ys0lsqhs05j6';
+    'npub1dg302h2mvtqr4a6nhe6r6g4293hvha8udyn6yg7h9hmczr9cgk6skza5m4';
 
 const officialDaemonRelays = ['wss://relay.backr.site'];
 
