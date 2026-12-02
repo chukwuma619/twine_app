@@ -126,12 +126,15 @@ void main() {
     const keyboard = 336.0;
     await _openAccountKeyboard(tester, size: size, keyboard: keyboard);
 
-    final send = tester.getRect(find.widgetWithText(FilledButton, 'Send'));
+    expect(
+      find.text('Send the buyer the account in this chat.'),
+      findsOneWidget,
+    );
+    final send = tester.getRect(find.byTooltip('Send message'));
     final field = tester.getRect(find.byType(TextField));
     expect(send.bottom, lessThanOrEqualTo(size.height - keyboard));
-    expect(field.bottom, lessThanOrEqualTo(send.top));
-    expect(field.height, greaterThan(48));
-    expect(find.text('Message'), findsNothing);
+    expect(field.bottom, lessThanOrEqualTo(size.height - keyboard));
+    expect(field.height, greaterThanOrEqualTo(TwineTokens.control));
     expect(tester.takeException(), isNull);
   });
 
@@ -143,9 +146,10 @@ void main() {
     await _openAccountKeyboard(tester, size: size, keyboard: keyboard);
 
     expect(tester.takeException(), isNull);
-    final send = tester.getRect(find.widgetWithText(FilledButton, 'Send'));
+    final send = tester.getRect(find.byTooltip('Send message'));
     final field = tester.getRect(find.byType(TextField));
     expect(send.bottom, lessThanOrEqualTo(size.height - keyboard));
+    expect(field.bottom, lessThanOrEqualTo(size.height - keyboard));
     expect(field.height, greaterThan(32));
   });
 
