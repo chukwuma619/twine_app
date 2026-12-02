@@ -21,16 +21,6 @@ A new install offers one public daemon. Replace the public key and relays if you
 | Public key | `npub1avxxz0xj3pgxugrr9s9e56xsfhw0f3slgrusw3960s4ak8ys0lsqhs05j6` |
 | Relays | `wss://relay.backr.site` |
 
-## Planned
-
-- Payment methods on a post, starting with NGN bank transfer and USD via Zelle, and a clock for that method's window as well as the hold.
-- A counterparty's public trade record: settled trades, completion rate, and typical time to pay or release.
-- Privacy mode, which uses a fresh Nostr key for a single trade.
-- The hub's receivable and payable CKB, and a short guide to inbound and outbound channels.
-- Filters on the book, and scanning a Fiber invoice.
-- UDT posts, once the daemon lists them.
-- App Store and Play Store builds. macOS, Windows, Linux, and Android files are already published as GitHub releases.
-
 ## Run
 
 Use the Flutter SDK named in `pubspec.yaml`.

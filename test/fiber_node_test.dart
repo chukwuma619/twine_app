@@ -42,5 +42,35 @@ void main() {
       '{"pubkey":"02abc","solver":null,"addresses":["/ip4/1.2.3.4/tcp/8228"]}',
     );
     expect(announcement?.addresses, ['/ip4/1.2.3.4/tcp/8228']);
+    expect(announcement?.coordinator, isNull);
+  });
+
+  test('a fiber node announcement publishes the coordinator percent', () {
+    final none = FiberAnnouncement.fromContent(
+      '{"pubkey":"02abc","coordinator":0}',
+    );
+    expect(
+      coordinatorFeeNotice(none?.coordinator),
+      'This hub collects 0% on a trade.',
+    );
+
+    final charged = FiberAnnouncement.fromContent(
+      '{"pubkey":"02abc","coordinator":10}',
+    );
+    expect(charged?.coordinator, 10);
+    expect(
+      coordinatorFeeNotice(charged?.coordinator),
+      'This hub collects 10% on a completed trade, split between the buyer and the seller. The buyer invoices the trade minus their half. The seller locks their half on the hold. A trade that does not pay the buyer returns both.',
+    );
+    expect(
+      FiberAnnouncement.fromContent('{"pubkey":"02abc","coordinator":11}')
+          ?.coordinator,
+      isNull,
+    );
+    expect(
+      FiberAnnouncement.fromContent('{"pubkey":"02abc","coordinator":100}')
+          ?.coordinator,
+      isNull,
+    );
   });
 }

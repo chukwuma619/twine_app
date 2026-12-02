@@ -2,21 +2,25 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../market/channel.dart';
+import '../nostr/fiber_node.dart';
 
 class FiberConnectGuide extends StatelessWidget {
   const FiberConnectGuide({
     super.key,
     this.fiberNode,
     this.fiberAddresses = const [],
+    this.coordinator,
   });
 
   final String? fiberNode;
   final List<String> fiberAddresses;
+  final int? coordinator;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final pubkey = fiberNode;
+    final fee = coordinatorFeeNotice(coordinator);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -28,6 +32,7 @@ class FiberConnectGuide extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         Text('Desk Fiber node', style: theme.textTheme.titleSmall),
+        if (fee != null) ...[const SizedBox(height: 8), Text(fee)],
         const SizedBox(height: 8),
         Text(deskNodeSummary()),
         const SizedBox(height: 8),

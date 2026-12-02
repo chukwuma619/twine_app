@@ -7,7 +7,7 @@ void main() {
   test('a post names the amounts', () {
     const draft = NewOrderDraft(
       availableCkb: '200',
-      fiatCurrency: 'NGN',
+      fiatCurrency: 'USD',
       pricePerCkb: '1500',
       min: '150000',
       max: '300000',
@@ -20,7 +20,7 @@ void main() {
     expect(envelope.payload, {
       'side': 'sell',
       'available_ckb': '200',
-      'fiat_currency': 'NGN',
+      'fiat_currency': 'USD',
       'price_per_ckb': '1500',
       'min': '150000',
       'max': '300000',
@@ -55,7 +55,7 @@ void main() {
   test('a post whose smallest trade is under 100 CKB is refused', () {
     const draft = NewOrderDraft(
       availableCkb: '120',
-      fiatCurrency: 'NGN',
+      fiatCurrency: 'USD',
       pricePerCkb: '1500',
       min: '3000',
       max: '180000',
@@ -67,7 +67,7 @@ void main() {
   test('a post whose maximum exceeds the offered CKB is refused', () {
     const draft = NewOrderDraft(
       availableCkb: '100',
-      fiatCurrency: 'NGN',
+      fiatCurrency: 'USD',
       pricePerCkb: '1500',
       min: '150000',
       max: '300000',
@@ -91,7 +91,7 @@ void main() {
   test('a post needs a payment method', () {
     const blank = NewOrderDraft(
       availableCkb: '200',
-      fiatCurrency: 'NGN',
+      fiatCurrency: 'USD',
       pricePerCkb: '1500',
       min: '150000',
       max: '300000',
@@ -142,7 +142,7 @@ void main() {
       orderId: 'order-1',
       makerNostrPubkey: 'a' * 64,
       availableCkb: '150',
-      fiatCurrency: 'NGN',
+      fiatCurrency: 'USD',
       pricePerCkb: '1500',
       min: '150000',
       max: '300000',
@@ -153,13 +153,13 @@ void main() {
     const belowMin = TakeDraft(orderId: 'order-1', fiatAmount: '100000');
     expect(
       belowMin.validate(order: order),
-      'Enter between 150000 and 300000 NGN.',
+      'Enter between 150000 and 300000 USD.',
     );
 
     const aboveMax = TakeDraft(orderId: 'order-1', fiatAmount: '350000');
     expect(
       aboveMax.validate(order: order),
-      'Enter between 150000 and 300000 NGN.',
+      'Enter between 150000 and 300000 USD.',
     );
 
     const exceedsAvailable = TakeDraft(

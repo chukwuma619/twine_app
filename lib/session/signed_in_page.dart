@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:twine_app/market/channel.dart';
 import 'package:twine_app/nostr/account.dart';
 import 'package:twine_app/nostr/daemon.dart';
+import 'package:twine_app/nostr/fiber_node.dart';
 import 'package:twine_app/twine_logo.dart';
 
 class SignedInPage extends StatelessWidget {
@@ -18,6 +19,7 @@ class SignedInPage extends StatelessWidget {
     this.connectedRelays = const [],
     this.fiberNode,
     this.fiberAddresses = const [],
+    this.coordinator,
     this.relayError,
     this.error,
   });
@@ -32,6 +34,7 @@ class SignedInPage extends StatelessWidget {
   final List<String> connectedRelays;
   final String? fiberNode;
   final List<String> fiberAddresses;
+  final int? coordinator;
   final String? relayError;
   final String? error;
 
@@ -93,6 +96,10 @@ class SignedInPage extends StatelessWidget {
               Text('Desk Fiber node', style: theme.textTheme.titleMedium),
               const SizedBox(height: 8),
               Text(deskNodeSummary()),
+              if (coordinatorFeeNotice(coordinator) != null) ...[
+                const SizedBox(height: 8),
+                Text(coordinatorFeeNotice(coordinator)!),
+              ],
               const SizedBox(height: 8),
               SelectableText(fiberNode!),
               if (fiberAddresses.isEmpty) ...[

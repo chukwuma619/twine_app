@@ -32,6 +32,11 @@ class TwineTrade {
     this.paymentMethod,
     this.lockShannons,
     this.routingBudgetShannons,
+    this.feeShannons,
+    this.invoiceShannons,
+    this.buyerFeeShannons,
+    this.sellerFeeShannons,
+    this.coordinator = 0,
   });
 
   final String id;
@@ -88,6 +93,21 @@ class TwineTrade {
   /// Shannons inside the lock that cover Fiber routing.
   final String? routingBudgetShannons;
 
+  /// Desk fee inside the lock.
+  final String? feeShannons;
+
+  /// Shannons the buyer invoice must name.
+  final String? invoiceShannons;
+
+  /// The buyer's half of the desk fee, already taken out of the invoice.
+  final String? buyerFeeShannons;
+
+  /// The seller's half of the desk fee, locked on the hold.
+  final String? sellerFeeShannons;
+
+  /// Percent frozen when the trade opened.
+  final int coordinator;
+
   TwineTrade copyWith({
     String? orderId,
     TradePhase? phase,
@@ -126,6 +146,11 @@ class TwineTrade {
     String? paymentMethod,
     String? lockShannons,
     String? routingBudgetShannons,
+    String? feeShannons,
+    String? invoiceShannons,
+    String? buyerFeeShannons,
+    String? sellerFeeShannons,
+    int? coordinator,
     bool keepClocks = true,
   }) {
     return TwineTrade(
@@ -167,6 +192,11 @@ class TwineTrade {
       lockShannons: lockShannons ?? this.lockShannons,
       routingBudgetShannons:
           routingBudgetShannons ?? this.routingBudgetShannons,
+      feeShannons: feeShannons ?? this.feeShannons,
+      invoiceShannons: invoiceShannons ?? this.invoiceShannons,
+      buyerFeeShannons: buyerFeeShannons ?? this.buyerFeeShannons,
+      sellerFeeShannons: sellerFeeShannons ?? this.sellerFeeShannons,
+      coordinator: coordinator ?? this.coordinator,
     );
   }
 
@@ -201,6 +231,11 @@ class TwineTrade {
       'payment_method': paymentMethod,
       'lock_shannons': lockShannons,
       'routing_budget_shannons': routingBudgetShannons,
+      'fee_shannons': feeShannons,
+      'invoice_shannons': invoiceShannons,
+      'buyer_fee_shannons': buyerFeeShannons,
+      'seller_fee_shannons': sellerFeeShannons,
+      'coordinator': coordinator,
     };
   }
 
@@ -242,6 +277,11 @@ class TwineTrade {
       paymentMethod: _optional(map, 'payment_method'),
       lockShannons: _optional(map, 'lock_shannons'),
       routingBudgetShannons: _optional(map, 'routing_budget_shannons'),
+      feeShannons: _optional(map, 'fee_shannons'),
+      invoiceShannons: _optional(map, 'invoice_shannons'),
+      buyerFeeShannons: _optional(map, 'buyer_fee_shannons'),
+      sellerFeeShannons: _optional(map, 'seller_fee_shannons'),
+      coordinator: _storedCoordinator(map['coordinator']),
     );
   }
 }
@@ -258,6 +298,15 @@ String? _text(Map<String, Object?> map, String key) {
   final trimmed = value.trim();
   if (trimmed.isEmpty) return null;
   return trimmed;
+}
+
+int _storedCoordinator(Object? value) {
+  if (value is int && value >= 0 && value <= 10) return value;
+  if (value is num && value == value.roundToDouble()) {
+    final percent = value.toInt();
+    if (percent >= 0 && percent <= 10) return percent;
+  }
+  return 0;
 }
 
 String? _optional(Map<String, Object?> map, String key) {

@@ -79,6 +79,10 @@ class PayInvoice {
     this.holdEndsAt,
     this.lockShannons,
     this.routingBudgetShannons,
+    this.feeShannons,
+    this.invoiceShannons,
+    this.buyerFeeShannons,
+    this.sellerFeeShannons,
   });
 
   final String invoice;
@@ -90,6 +94,10 @@ class PayInvoice {
   final DateTime? holdEndsAt;
   final String? lockShannons;
   final String? routingBudgetShannons;
+  final String? feeShannons;
+  final String? invoiceShannons;
+  final String? buyerFeeShannons;
+  final String? sellerFeeShannons;
 
   static PayInvoice? tryParse(Object? payload) {
     final map = _map(payload);
@@ -109,6 +117,10 @@ class PayInvoice {
       holdEndsAt: unixSeconds(map['hold_ends_at']),
       lockShannons: _text(map, 'lock_shannons'),
       routingBudgetShannons: _text(map, 'routing_budget_shannons'),
+      feeShannons: _text(map, 'fee_shannons'),
+      invoiceShannons: _text(map, 'invoice_shannons'),
+      buyerFeeShannons: _text(map, 'buyer_fee_shannons'),
+      sellerFeeShannons: _text(map, 'seller_fee_shannons'),
     );
   }
 }
@@ -292,6 +304,7 @@ class TradeSnapshot {
     this.disputeStatus,
     this.disputeBy,
     this.resolution,
+    this.coordinator = 0,
   });
 
   final String tradeId;
@@ -318,6 +331,9 @@ class TradeSnapshot {
   final String? disputeStatus;
   final String? disputeBy;
   final String? resolution;
+
+  /// Percent frozen when the trade opened. Missing means 0.
+  final int coordinator;
 
   static TradeSnapshot? tryParse(Object? value) {
     final map = _map(value);
@@ -363,6 +379,7 @@ class TradeSnapshot {
       disputeStatus: _text(map, 'dispute_status'),
       disputeBy: _text(map, 'dispute_by'),
       resolution: _text(map, 'resolution'),
+      coordinator: _storedPercent(map['coordinator']),
     );
   }
 }
@@ -411,6 +428,12 @@ Map<String, Object?>? _map(Object? value) {
   final buyer = _text(map, 'buyer_nostr');
   if (seller == null || buyer == null) return null;
   return (seller, buyer);
+}
+
+int _storedPercent(Object? value) {
+  final whole = _whole(value);
+  if (whole == null || whole < 0 || whole > 10) return 0;
+  return whole;
 }
 
 int? _whole(Object? value) {

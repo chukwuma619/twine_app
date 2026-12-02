@@ -107,7 +107,7 @@ class _PostPageState extends State<PostPage> {
     _min = TextEditingController()..addListener(_onChanged);
     _max = TextEditingController()..addListener(_onChanged);
     _method = TextEditingController()..addListener(_onChanged);
-    _currency = 'NGN';
+    _currency = 'USD';
   }
 
   void _onChanged() {

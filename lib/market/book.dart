@@ -343,6 +343,11 @@ class TwineBook {
             : snapshot.paymentMethod,
         lockShannons: base.lockShannons,
         routingBudgetShannons: base.routingBudgetShannons,
+        feeShannons: base.feeShannons,
+        invoiceShannons: base.invoiceShannons,
+        buyerFeeShannons: base.buyerFeeShannons,
+        sellerFeeShannons: base.sellerFeeShannons,
+        coordinator: snapshot.coordinator,
       ),
     );
     _rememberStatus(snapshot.tradeId, moving ? snapshot.phase : base.phase, at);
@@ -491,6 +496,11 @@ class TwineBook {
         lockShannons: pay?.lockShannons ?? base.lockShannons,
         routingBudgetShannons:
             pay?.routingBudgetShannons ?? base.routingBudgetShannons,
+        feeShannons: pay?.feeShannons ?? base.feeShannons,
+        invoiceShannons: pay?.invoiceShannons ?? base.invoiceShannons,
+        buyerFeeShannons: pay?.buyerFeeShannons ?? base.buyerFeeShannons,
+        sellerFeeShannons: pay?.sellerFeeShannons ?? base.sellerFeeShannons,
+        coordinator: base.coordinator,
       ),
     );
     if (!moving) return;

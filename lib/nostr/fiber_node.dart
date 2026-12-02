@@ -7,6 +7,7 @@ class FiberAnnouncement {
     required this.solverConfigured,
     this.solverWindowSecs,
     this.addresses = const [],
+    this.coordinator,
   });
 
   final String pubkey;
@@ -14,6 +15,9 @@ class FiberAnnouncement {
   final bool solverConfigured;
   final int? solverWindowSecs;
   final List<String> addresses;
+
+  /// Percent of the trade the hub collects. Null when this announcement does not say.
+  final int? coordinator;
 
   static FiberAnnouncement? fromContent(String content) {
     final Object? decoded;
@@ -47,8 +51,35 @@ class FiberAnnouncement {
       solverConfigured: _listsSolver(map['solver']),
       solverWindowSecs: solverWindowSecs,
       addresses: addresses,
+      coordinator: coordinatorRate(map['coordinator']),
     );
   }
+}
+
+/// Highest coordinator the daemon will publish, as a percent.
+const maxCoordinatorPercent = 10;
+
+/// Whole percent from an announcement. Above [maxCoordinatorPercent] is ignored.
+int? coordinatorRate(Object? value) {
+  final int? percent;
+  if (value is int) {
+    percent = value;
+  } else if (value is num && value == value.roundToDouble()) {
+    percent = value.toInt();
+  } else {
+    return null;
+  }
+  if (percent < 0 || percent > maxCoordinatorPercent) return null;
+  return percent;
+}
+
+/// Shown before a trader locks CKB. Null when the hub has not published a coordinator.
+String? coordinatorFeeNotice(int? percent) {
+  if (percent == null) return null;
+  if (percent <= 0) {
+    return 'This hub collects 0% on a trade.';
+  }
+  return 'This hub collects $percent% on a completed trade, split between the buyer and the seller. The buyer invoices the trade minus their half. The seller locks their half on the hold. A trade that does not pay the buyer returns both.';
 }
 
 String? openFiberNode(String content) {

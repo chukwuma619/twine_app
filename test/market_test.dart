@@ -209,7 +209,7 @@ void main() {
         phase: TradePhase.waitingFiat,
         updatedAt: DateTime.utc(2026, 10, 6),
         fiatAmount: '2500',
-        fiatCurrency: 'NGN',
+        fiatCurrency: 'USD',
         reference: 'trade-1',
         sellerNostr: 'seller',
         buyerNostr: 'buyer',
@@ -253,7 +253,7 @@ void main() {
       find.text('Pay the account the seller sends in this chat.'),
       findsOneWidget,
     );
-    expect(find.text('Pay 2500 NGN.'), findsOneWidget);
+    expect(find.text('Pay 2500 USD.'), findsOneWidget);
     expect(find.text("I've paid"), findsOneWidget);
   });
 
@@ -269,7 +269,7 @@ void main() {
           phase: TradePhase.waitingFiat,
           updatedAt: DateTime.utc(2026, 10, 6),
           fiatAmount: '2500',
-          fiatCurrency: 'NGN',
+          fiatCurrency: 'USD',
           reference: 'trade-1',
           sellerNostr: 'seller',
           buyerNostr: 'buyer',
@@ -351,8 +351,8 @@ void main() {
 
     await tester.enterText(_field('Price per CKB'), '1500');
     await tester.pump();
-    expect(find.text('Total offer value: 300000 NGN'), findsOneWidget);
-    expect(find.text('At least 100 CKB (150000 NGN).'), findsOneWidget);
+    expect(find.text('Total offer value: 300000 USD'), findsOneWidget);
+    expect(find.text('At least 100 CKB (150000 USD).'), findsOneWidget);
 
     await tester.tap(find.text('Min 100 CKB'));
     await tester.tap(find.text('Full amount'));
@@ -373,7 +373,7 @@ void main() {
     await tester.tap(find.text('Confirm'));
     await tester.pumpAndSettle();
 
-    expect(sent?.fiatCurrency, 'NGN');
+    expect(sent?.fiatCurrency, 'USD');
     expect(sent?.min, '150000');
     expect(sent?.max, '300000');
     expect(sent?.paymentMethod, 'Bank transfer');
@@ -385,9 +385,9 @@ void main() {
       MaterialApp(home: PostPage(onSubmit: (draft) async => draft.validate())),
     );
 
-    expect(find.text('NGN · Nigeria Naira'), findsOneWidget);
+    expect(find.text('USD · United States Dollar'), findsOneWidget);
 
-    await tester.tap(find.text('NGN · Nigeria Naira'));
+    await tester.tap(find.text('USD · United States Dollar'));
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(TextField).last, 'Japanese');
@@ -471,7 +471,7 @@ void main() {
           phase: TradePhase.waitingFiat,
           updatedAt: DateTime.utc(2026, 10, 6),
           fiatAmount: '2500',
-          fiatCurrency: 'NGN',
+          fiatCurrency: 'USD',
           sellerNostr: 'seller',
           buyerNostr: 'buyer',
           payBy: DateTime.now().toUtc().add(
@@ -536,7 +536,7 @@ void main() {
           phase: TradePhase.waitingFiat,
           updatedAt: DateTime.utc(2026, 10, 6),
           fiatAmount: '2500',
-          fiatCurrency: 'NGN',
+          fiatCurrency: 'USD',
           sellerNostr: 'seller',
           buyerNostr: 'buyer',
         ),
@@ -573,7 +573,7 @@ void main() {
           phase: TradePhase.waitingFiat,
           updatedAt: DateTime.utc(2026, 10, 6),
           fiatAmount: '2500',
-          fiatCurrency: 'NGN',
+          fiatCurrency: 'USD',
           sellerNostr: 'seller',
           buyerNostr: account.publicKey,
           solver: 'solver-pk',
@@ -677,7 +677,7 @@ void main() {
 
     expect(find.text('Waiting for payment methods.'), findsNothing);
     expect(find.text('Payment method'), findsOneWidget);
-    expect(find.text('NGN · Nigeria Naira'), findsOneWidget);
+    expect(find.text('USD · United States Dollar'), findsOneWidget);
     final button = tester.widget<FilledButton>(
       find.widgetWithText(FilledButton, 'Post'),
     );
@@ -753,7 +753,7 @@ void main() {
           phase: TradePhase.waitingFiat,
           updatedAt: DateTime.utc(2026, 10, 6),
           fiatAmount: '2500',
-          fiatCurrency: 'NGN',
+          fiatCurrency: 'USD',
           reference: 'trade-1',
           sellerNostr: 'seller',
           buyerNostr: 'buyer',
@@ -810,7 +810,7 @@ void main() {
           updatedAt: DateTime.utc(2026, 10, 1),
           amountShannons: '200000000',
           fiatAmount: '3000',
-          fiatCurrency: 'NGN',
+          fiatCurrency: 'USD',
           sellerNostr: 'seller',
           buyerNostr: 'buyer',
         ),
@@ -829,7 +829,7 @@ void main() {
           updatedAt: DateTime.utc(2026, 10, 5),
           amountShannons: '100000000',
           fiatAmount: '2500',
-          fiatCurrency: 'NGN',
+          fiatCurrency: 'USD',
           sellerNostr: 'seller',
           buyerNostr: 'buyer',
         ),
@@ -850,7 +850,7 @@ void main() {
     expect(find.text('All 3'), findsOneWidget);
     expect(find.text('Newest'), findsOneWidget);
     expect(find.text('Pay the seller'), findsOneWidget);
-    expect(find.text('2500 NGN'), findsOneWidget);
+    expect(find.text('2500 USD'), findsOneWidget);
     expect(find.text('Settled'), findsNothing);
     expect(find.text('Canceled'), findsNothing);
 
@@ -867,7 +867,7 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('trade-status-settled')));
     await tester.pumpAndSettle();
-    expect(find.text('3000 NGN'), findsOneWidget);
+    expect(find.text('3000 USD'), findsOneWidget);
     expect(find.text('Pay the seller'), findsNothing);
     expect(find.text('Canceled'), findsNothing);
   });
@@ -886,7 +886,7 @@ void main() {
             phase: TradePhase.waitingFiat,
             updatedAt: DateTime.utc(2026, 10, 6),
             fiatAmount: '2500',
-            fiatCurrency: 'NGN',
+            fiatCurrency: 'USD',
             reference: 'trade-1',
             sellerNostr: 'seller',
             buyerNostr: 'buyer',
@@ -925,7 +925,7 @@ void main() {
             phase: TradePhase.fiatSent,
             updatedAt: DateTime.utc(2026, 10, 6),
             fiatAmount: '2500',
-            fiatCurrency: 'NGN',
+            fiatCurrency: 'USD',
             reference: 'trade-1',
             sellerNostr: 'seller',
             buyerNostr: 'buyer',
@@ -1045,7 +1045,7 @@ TwineOrder _order({
     makerNostrPubkey: maker,
     makerFiberPubkey: 'fiber',
     availableCkb: available,
-    fiatCurrency: 'NGN',
+    fiatCurrency: 'USD',
     pricePerCkb: '1500',
     min: '1000',
     max: '5000',

@@ -12,7 +12,7 @@ void main() {
     );
     expect(order?.orderId, 'order-1');
     expect(order?.availableCkb, '10');
-    expect(order?.fiatCurrency, 'NGN');
+    expect(order?.fiatCurrency, 'USD');
     expect(order?.holdHours, 36);
     expect(order?.status, PostStatus.open);
     expect(order?.paymentMethod, '');
@@ -85,7 +85,7 @@ String _body(
     'maker_nostr_pubkey': 'maker',
     'maker_fiber_pubkey': 'fiber',
     'available_ckb': '10',
-    'fiat_currency': 'NGN',
+    'fiat_currency': 'USD',
     'price_per_ckb': '1500',
     'min': '1000',
     'max': '5000',

@@ -22,6 +22,7 @@ class MarketPage extends StatefulWidget {
     this.onRefresh,
     this.fiberNode,
     this.fiberAddresses = const [],
+    this.coordinator,
     this.solverAvailable,
     this.connecting = false,
     this.linked = false,
@@ -37,6 +38,7 @@ class MarketPage extends StatefulWidget {
   final Future<void> Function()? onRefresh;
   final String? fiberNode;
   final List<String> fiberAddresses;
+  final int? coordinator;
   final bool? solverAvailable;
   final bool connecting;
   final bool linked;
@@ -124,6 +126,7 @@ class _MarketPageState extends State<MarketPage> {
                   child: FiberConnectGuide(
                     fiberNode: widget.fiberNode,
                     fiberAddresses: widget.fiberAddresses,
+                    coordinator: widget.coordinator,
                   ),
                 ),
                 actions: [
@@ -257,6 +260,7 @@ class _MarketPageState extends State<MarketPage> {
                               market: market,
                               showCanceled: _showCanceled,
                               solverAvailable: widget.solverAvailable,
+                              coordinator: widget.coordinator,
                               onRefresh: widget.onRefresh,
                             )
                           : TradeList(
@@ -372,12 +376,14 @@ class _Posts extends StatelessWidget {
     required this.market,
     required this.showCanceled,
     this.solverAvailable,
+    this.coordinator,
     this.onRefresh,
   });
 
   final TwineMarket market;
   final bool showCanceled;
   final bool? solverAvailable;
+  final int? coordinator;
   final Future<void> Function()? onRefresh;
 
   @override
@@ -409,6 +415,7 @@ class _Posts extends StatelessWidget {
             market: market,
             order: orders[index],
             solverAvailable: solverAvailable,
+            coordinator: coordinator,
           );
         },
       );
@@ -423,11 +430,13 @@ class _PostCard extends StatelessWidget {
     required this.market,
     required this.order,
     this.solverAvailable,
+    this.coordinator,
   });
 
   final TwineMarket market;
   final TwineOrder order;
   final bool? solverAvailable;
+  final int? coordinator;
 
   @override
   Widget build(BuildContext context) {
@@ -562,7 +571,11 @@ class _PostCard extends StatelessWidget {
   void _openTake(BuildContext context) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (context) => TakePage(market: market, orderId: order.orderId),
+        builder: (context) => TakePage(
+          market: market,
+          orderId: order.orderId,
+          coordinator: coordinator,
+        ),
       ),
     );
   }

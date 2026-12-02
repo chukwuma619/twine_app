@@ -6,11 +6,24 @@ import '../nostr/request.dart';
 import '../ui/twine_tokens.dart';
 import 'market.dart';
 
+class _InvoiceQuote {
+  const _InvoiceQuote(this.invoiceCkb, this.buyerHalfCkb);
+
+  final String invoiceCkb;
+  final String? buyerHalfCkb;
+}
+
 class TakePage extends StatefulWidget {
-  const TakePage({super.key, required this.market, required this.orderId});
+  const TakePage({
+    super.key,
+    required this.market,
+    required this.orderId,
+    this.coordinator,
+  });
 
   final TwineMarket market;
   final String orderId;
+  final int? coordinator;
 
   @override
   State<TakePage> createState() => _TakePageState();
@@ -59,7 +72,7 @@ class _TakePageState extends State<TakePage> {
         final theme = Theme.of(context);
         final scheme = theme.colorScheme;
         final muted = TwineTokens.muted(theme);
-        final estimate = aboutCkb(_amount.text, order.pricePerCkb);
+        final quote = _quote(order);
         return Scaffold(
           resizeToAvoidBottomInset: true,
           appBar: AppBar(title: const Text('Buy CKB')),
@@ -105,16 +118,23 @@ class _TakePageState extends State<TakePage> {
                                       '${order.min}–${order.max} ${order.fiatCurrency} at ${order.pricePerCkb} ${order.fiatCurrency} per CKB',
                                       style: muted,
                                     ),
-                                    if (estimate != null) ...[
+                                    if (quote != null) ...[
                                       const SizedBox(height: TwineTokens.xs),
                                       Text(
-                                        'About $estimate CKB',
+                                        'Create the Fiber invoice for exactly ${quote.invoiceCkb} CKB.',
                                         style: theme.textTheme.titleSmall
                                             ?.copyWith(
                                               color: scheme.primary,
                                               fontWeight: FontWeight.w600,
                                             ),
                                       ),
+                                      if (quote.buyerHalfCkb != null) ...[
+                                        const SizedBox(height: TwineTokens.xxs),
+                                        Text(
+                                          'The desk takes ${quote.buyerHalfCkb} CKB out of that. The seller locks the other half.',
+                                          style: muted,
+                                        ),
+                                      ],
                                     ],
                                   ],
                                 ),
@@ -198,6 +218,17 @@ class _TakePageState extends State<TakePage> {
     );
   }
 
+  _InvoiceQuote? _quote(TwineOrder order) {
+    final principal = fiatToShannons(_amount.text, order.pricePerCkb);
+    if (principal == null || principal <= BigInt.zero) return null;
+    final split = splitDeskFee(principal, widget.coordinator ?? 0);
+    if (split.invoice <= BigInt.zero) return null;
+    final buyer = split.buyer > BigInt.zero
+        ? shannonsToCkb(split.buyer.toString())
+        : null;
+    return _InvoiceQuote(shannonsToCkb(split.invoice.toString()), buyer);
+  }
+
   Future<void> _submit(TwineOrder order) async {
     final draft = TakeDraft(
       orderId: order.orderId,
@@ -210,11 +241,11 @@ class _TakePageState extends State<TakePage> {
       setState(() => _error = invalid);
       return;
     }
-    final estimate = aboutCkb(_amount.text, order.pricePerCkb);
+    final quote = _quote(order);
     const roleLine = 'You pay by mobile transfer after the seller locks.';
-    final confirmBody = estimate == null
+    final confirmBody = quote == null
         ? roleLine
-        : '$roleLine About $estimate CKB at this price.';
+        : '$roleLine Create the Fiber invoice for exactly ${quote.invoiceCkb} CKB.';
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) {

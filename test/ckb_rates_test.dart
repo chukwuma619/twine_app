@@ -18,7 +18,7 @@ void main() {
       {
         "published_at": ${stamp.millisecondsSinceEpoch ~/ 1000},
         "source": "coingecko",
-        "rates": {"ngn": "6.4", "usd": 0.0028, "jpy": 0, "usdt": "1.2"}
+        "rates": {"eur": "6.4", "usd": 0.0028, "jpy": 0, "usdt": "1.2"}
       }
     ''')!;
   }
@@ -26,8 +26,8 @@ void main() {
   test('a rate map keeps each priced currency and drops the rest', () {
     final parsed = rates(at: published);
     expect(
-      parsed.quote('ngn', now: published)?.line,
-      'Market 1 CKB = 6.40 NGN',
+      parsed.quote('eur', now: published)?.line,
+      'Market 1 CKB = 6.40 EUR',
     );
     expect(
       parsed.quote('USD', now: published)?.line,
@@ -35,14 +35,14 @@ void main() {
     );
     expect(parsed.quote('JPY', now: published), isNull);
     expect(parsed.quote('USDT', now: published), isNull);
-    expect(parsed.quote('EUR', now: published), isNull);
+    expect(parsed.quote('GBP', now: published), isNull);
   });
 
   test('an older map does not replace a newer one', () {
     final current = rates(at: published);
     final older = CkbRates(
       publishedAt: published.subtract(const Duration(minutes: 5)),
-      rates: const {'NGN': '1'},
+      rates: const {'EUR': '1'},
     );
     expect(older.isNewerThan(current), isFalse);
     expect(current.isNewerThan(older), isTrue);
@@ -51,13 +51,13 @@ void main() {
   test('a map older than 15 minutes is still shown and marked outdated', () {
     final line = rates(
       at: published,
-    ).quote('NGN', now: published.add(const Duration(minutes: 16)))?.line;
-    expect(line, 'Market 1 CKB = 6.40 NGN · outdated');
+    ).quote('EUR', now: published.add(const Duration(minutes: 16)))?.line;
+    expect(line, 'Market 1 CKB = 6.40 EUR · outdated');
   });
 
   test('a broken payload is ignored', () {
     expect(CkbRates.tryParse(''), isNull);
-    expect(CkbRates.tryParse('{"published_at":0,"rates":{"NGN":"6"}}'), isNull);
+    expect(CkbRates.tryParse('{"published_at":0,"rates":{"EUR":"6"}}'), isNull);
     expect(CkbRates.tryParse('{"published_at":10,"rates":{}}'), isNull);
   });
 
@@ -70,21 +70,21 @@ void main() {
       ),
     );
 
-    expect(find.text('Market 1 CKB = 6.40 NGN'), findsOneWidget);
-    expect(find.textContaining('0.0028'), findsNothing);
-
-    await tester.tap(find.text('NGN · Nigeria Naira'));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).last, 'United States');
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('United States Dollar'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('USD · United States Dollar'), findsOneWidget);
     expect(find.text('Market 1 CKB = 0.0028 USD'), findsOneWidget);
-    expect(find.textContaining('6.40 NGN'), findsNothing);
+    expect(find.textContaining('6.40'), findsNothing);
 
     await tester.tap(find.text('USD · United States Dollar'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'Euro');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('EUR'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('EUR · Euro'), findsOneWidget);
+    expect(find.text('Market 1 CKB = 6.40 EUR'), findsOneWidget);
+    expect(find.textContaining('0.0028'), findsNothing);
+
+    await tester.tap(find.text('EUR · Euro'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, 'Japanese');
     await tester.pumpAndSettle();
@@ -115,15 +115,15 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    await show('NGN');
-    expect(find.text('Market 1 CKB = 6.40 NGN'), findsOneWidget);
+    await show('EUR');
+    expect(find.text('Market 1 CKB = 6.40 EUR'), findsOneWidget);
 
     await show('USD');
     expect(find.text('Market 1 CKB = 0.0028 USD'), findsOneWidget);
-    expect(find.textContaining('6.40 NGN'), findsNothing);
+    expect(find.textContaining('6.40 EUR'), findsNothing);
 
-    await show('EUR');
-    expect(find.text('1500 EUR'), findsOneWidget);
+    await show('GBP');
+    expect(find.text('1500 GBP'), findsOneWidget);
     expect(find.textContaining('Market 1 CKB'), findsNothing);
   });
 }

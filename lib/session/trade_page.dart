@@ -488,11 +488,17 @@ class _TradePageState extends State<TradePage> {
     if (actions.payHold) {
       final lock = trade.lockShannons;
       final budget = trade.routingBudgetShannons;
+      final sellerFee = trade.sellerFeeShannons;
       if (lock != null && lock.isNotEmpty) {
-        final extra = budget == null || budget.isEmpty || budget == '0'
+        final routing = budget == null || budget.isEmpty || budget == '0'
             ? ''
             : ' ${shannonsToCkb(budget)} CKB of that is the Fiber routing budget. A direct channel leaves it in the hub channel.';
-        add(Text('This invoice locks ${shannonsToCkb(lock)} CKB.$extra'));
+        final desk = sellerFee == null || sellerFee.isEmpty || sellerFee == '0'
+            ? ''
+            : ' ${shannonsToCkb(sellerFee)} CKB is your half of the desk fee. The buyer already invoices less by their half. Both stay with the hub only if this trade pays the buyer.';
+        add(
+          Text('This invoice locks ${shannonsToCkb(lock)} CKB.$routing$desk'),
+        );
       }
       add(
         _InvoiceCard(
@@ -503,9 +509,14 @@ class _TradePageState extends State<TradePage> {
       );
     } else if (side == TradeSide.buyer &&
         trade.phase == TradePhase.waitingHold) {
+      final receive = trade.invoiceShannons;
+      final taken = trade.buyerFeeShannons;
+      final feeTaken = taken != null && taken.isNotEmpty && taken != '0';
       add(
-        const Text(
-          'When the seller locks the CKB, they send the account in this chat.',
+        Text(
+          feeTaken && receive != null && receive.isNotEmpty
+              ? 'You receive ${shannonsToCkb(receive)} CKB. The desk fee is already taken out of the invoice. When the seller locks the CKB, they send the account in this chat.'
+              : 'When the seller locks the CKB, they send the account in this chat.',
         ),
       );
     } else if (side == null && trade.phase == TradePhase.waitingHold) {
@@ -981,6 +992,16 @@ class _TradePageState extends State<TradePage> {
     return text.contains('no route');
   }
 
+  String _invoiceAmount(TwineTrade trade) {
+    final raw = trade.amountShannons;
+    if (raw == null) return 'the locked CKB';
+    final principal = BigInt.tryParse(raw);
+    if (principal == null) return '${shannonsToCkb(raw)} CKB';
+    final invoice = splitDeskFee(principal, trade.coordinator).invoice;
+    if (invoice <= BigInt.zero) return '${shannonsToCkb(raw)} CKB';
+    return '${shannonsToCkb(invoice.toString())} CKB';
+  }
+
   String _invoiceHelp(TwineTrade trade) {
     if (trade.phase == TradePhase.awaitingRoute) {
       return 'The check found no route. Get inbound on this wallet, then paste the same invoice. Do not send fiat yet.';
@@ -989,9 +1010,7 @@ class _TradePageState extends State<TradePage> {
         disputeIsOpen(trade.disputeStatus)) {
       return 'Paste the same invoice. A new hash cannot settle the hold.';
     }
-    final amount = trade.amountShannons == null
-        ? 'the locked CKB'
-        : '${shannonsToCkb(trade.amountShannons!)} CKB';
+    final amount = _invoiceAmount(trade);
     return 'Paste the invoice from the wallet that should receive the CKB. Leave it with no expiry, or make it last through the hold. The hold uses this invoice\'s payment hash, and $amount is paid there.';
   }
 

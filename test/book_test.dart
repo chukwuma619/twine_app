@@ -19,6 +19,21 @@ void main() {
     expect(shannonsToCkb('1'), '0.00000001');
   });
 
+  test('the invoice is the trade minus the buyer half', () {
+    expect(fiatToShannons('1.5', '1'), BigInt.from(150000000));
+    expect(fiatToShannons('1', '3'), BigInt.from(33333333));
+    final one = splitDeskFee(BigInt.from(100000000), 1);
+    expect(one.buyer, BigInt.from(500000));
+    expect(one.seller, BigInt.from(500000));
+    expect(one.invoice, BigInt.from(99500000));
+    final ten = splitDeskFee(BigInt.from(100000000), 10);
+    expect(ten.buyer, BigInt.from(5000000));
+    expect(ten.seller, BigInt.from(5000000));
+    expect(ten.invoice, BigInt.from(95000000));
+    final free = splitDeskFee(BigInt.from(100000000), 0);
+    expect(free.invoice, BigInt.from(100000000));
+  });
+
   test('a post makes the poster the seller and the taker the buyer', () {
     final order = _order();
     expect(tradeSide(order, 'maker'), TradeSide.seller);
@@ -131,7 +146,7 @@ void main() {
               'seller_nostr': 'seller',
               'buyer_nostr': 'buyer',
               'fiat_amount': '2500',
-              'fiat_currency': 'NGN',
+              'fiat_currency': 'USD',
               'amount_shannons': '100000000',
               'solver': 'solver-pk',
             },
@@ -163,7 +178,7 @@ void main() {
               'seller_nostr': 'seller',
               'buyer_nostr': 'buyer',
               'fiat_amount': '2500',
-              'fiat_currency': 'NGN',
+              'fiat_currency': 'USD',
               'amount_shannons': '100000000',
               'solver': 'solver-pk',
             },
@@ -334,7 +349,7 @@ void main() {
         tradeId: 'trade-1',
         payload: {
           'fiat_amount': '2500',
-          'fiat_currency': 'NGN',
+          'fiat_currency': 'USD',
           'reference': 'trade-1',
           'seller_nostr': 'seller',
           'buyer_nostr': 'buyer',
@@ -379,7 +394,7 @@ void main() {
         tradeId: 'trade-1',
         payload: {
           'fiat_amount': '2500',
-          'fiat_currency': 'NGN',
+          'fiat_currency': 'USD',
           'reference': 'trade-1',
           'pay_by': 1700000900,
           'release_by': 1700130600,
@@ -433,7 +448,7 @@ void main() {
           tradeId: 'trade-1',
           payload: {
             'fiat_amount': '2500',
-            'fiat_currency': 'NGN',
+            'fiat_currency': 'USD',
             'reference': 'trade-1',
             'pay_by': 1700000900,
           },
@@ -486,7 +501,7 @@ void main() {
               'seller_nostr': 'seller',
               'buyer_nostr': 'buyer',
               'fiat_amount': '2500',
-              'fiat_currency': 'NGN',
+              'fiat_currency': 'USD',
               'amount_shannons': '100000000',
               'reference': 'tw-1',
               'hold_invoice': 'hold-invoice',
@@ -581,15 +596,17 @@ void main() {
               'seller_nostr': 'seller',
               'buyer_nostr': 'buyer',
               'fiat_amount': '2500',
-              'fiat_currency': 'NGN',
+              'fiat_currency': 'USD',
               'amount_shannons': '100000000',
               'payment_method': 'Bank transfer',
+              'coordinator': 1,
             },
           ],
         },
       ),
       DateTime.utc(2026, 10, 6, 2),
     );
+    expect(book.trade('trade-1')?.coordinator, 1);
     expect(book.trade('trade-1')?.paymentMethod, 'Bank transfer');
 
     book.applyReply(
@@ -598,7 +615,7 @@ void main() {
         tradeId: 'trade-1',
         payload: {
           'fiat_amount': '2500',
-          'fiat_currency': 'NGN',
+          'fiat_currency': 'USD',
           'reference': 'trade-1',
           'payment_method': 'Bank transfer',
         },
@@ -606,6 +623,7 @@ void main() {
       DateTime.utc(2026, 10, 6, 3),
     );
     expect(book.trade('trade-1')?.paymentMethod, 'Bank transfer');
+    expect(book.trade('trade-1')?.coordinator, 1);
 
     book.applyReply(
       const TwineEnvelope(
@@ -619,9 +637,10 @@ void main() {
               'seller_nostr': 'seller',
               'buyer_nostr': 'buyer',
               'fiat_amount': '2500',
-              'fiat_currency': 'NGN',
+              'fiat_currency': 'USD',
               'amount_shannons': '100000000',
               'payment_method': 'Bank transfer',
+              'coordinator': 1,
             },
           ],
         },
@@ -629,9 +648,10 @@ void main() {
       DateTime.utc(2026, 10, 6, 4),
     );
     expect(book.trade('trade-1')?.paymentMethod, 'Bank transfer');
+    expect(book.trade('trade-1')?.coordinator, 1);
     expect(
-      TwineBook.fromJson(book.toJson())?.trade('trade-1')?.paymentMethod,
-      'Bank transfer',
+      TwineBook.fromJson(book.toJson())?.trade('trade-1')?.coordinator,
+      1,
     );
   });
 }
@@ -646,7 +666,7 @@ TwineOrder _order({
     makerNostrPubkey: 'maker',
     makerFiberPubkey: 'fiber',
     availableCkb: available,
-    fiatCurrency: 'NGN',
+    fiatCurrency: 'USD',
     pricePerCkb: '1500',
     min: '1000',
     max: '5000',
@@ -674,7 +694,7 @@ TwineEnvelope _waiting() {
     tradeId: 'trade-1',
     payload: {
       'fiat_amount': '2500',
-      'fiat_currency': 'NGN',
+      'fiat_currency': 'USD',
       'reference': 'trade-1',
     },
   );
