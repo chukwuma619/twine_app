@@ -9,7 +9,6 @@
 import 'api/keys.dart';
 import 'api/nostr.dart';
 import 'api/push.dart';
-import 'api/simple.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'events.dart';
