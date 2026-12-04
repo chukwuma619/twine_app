@@ -100,6 +100,7 @@ class TwineSession extends ChangeNotifier {
   String? fiberNode;
   List<String> fiberAddresses = const [];
   int? coordinator;
+  HubCapacity? hubCapacity;
   bool? solverAvailable;
   String? relayError;
   bool connecting = false;
@@ -159,6 +160,7 @@ class TwineSession extends ChangeNotifier {
         fiberNode = announcement.pubkey;
         fiberAddresses = announcement.addresses;
         coordinator = announcement.coordinator;
+        hubCapacity = announcement.capacity;
         solverAvailable = announcement.hasSolverField
             ? announcement.solverConfigured
             : null;
@@ -299,6 +301,7 @@ class TwineSession extends ChangeNotifier {
     fiberNode = null;
     fiberAddresses = const [];
     coordinator = null;
+    hubCapacity = null;
     solverAvailable = null;
     market?.hubHasSolver = null;
     relayError = null;
@@ -369,6 +372,7 @@ class TwineSession extends ChangeNotifier {
     fiberNode = null;
     fiberAddresses = const [];
     coordinator = null;
+    hubCapacity = null;
     solverAvailable = null;
     showBackup = false;
     editingDaemon = false;

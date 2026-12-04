@@ -1,14 +1,16 @@
 import 'package:flutter/material.dart';
 
 import '../market/amount.dart';
+import '../nostr/fiber_node.dart';
 import '../nostr/order.dart';
 import '../nostr/request.dart';
 import '../session/market.dart';
 import '../ui/twine_tokens.dart';
 
 class _InvoiceQuote {
-  const _InvoiceQuote(this.invoiceCkb, this.buyerHalfCkb);
+  const _InvoiceQuote(this.invoiceShannons, this.invoiceCkb, this.buyerHalfCkb);
 
+  final BigInt invoiceShannons;
   final String invoiceCkb;
   final String? buyerHalfCkb;
 }
@@ -19,11 +21,13 @@ class TakePage extends StatefulWidget {
     required this.market,
     required this.orderId,
     this.coordinator,
+    this.hubCapacity,
   });
 
   final TwineMarket market;
   final String orderId;
   final int? coordinator;
+  final HubCapacity? hubCapacity;
 
   @override
   State<TakePage> createState() => _TakePageState();
@@ -73,6 +77,10 @@ class _TakePageState extends State<TakePage> {
         final scheme = theme.colorScheme;
         final muted = TwineTokens.muted(theme);
         final quote = _quote(order);
+        final capacityWarning = takeCapacityWarning(
+          widget.hubCapacity,
+          quote?.invoiceShannons,
+        );
         return Scaffold(
           resizeToAvoidBottomInset: true,
           appBar: AppBar(title: const Text('Buy CKB')),
@@ -135,6 +143,13 @@ class _TakePageState extends State<TakePage> {
                                           style: muted,
                                         ),
                                       ],
+                                    ],
+                                    if (capacityWarning != null) ...[
+                                      const SizedBox(height: TwineTokens.xs),
+                                      Text(
+                                        capacityWarning,
+                                        style: TwineTokens.error(theme),
+                                      ),
                                     ],
                                   ],
                                 ),
@@ -226,7 +241,11 @@ class _TakePageState extends State<TakePage> {
     final buyer = split.buyer > BigInt.zero
         ? shannonsToCkb(split.buyer.toString())
         : null;
-    return _InvoiceQuote(shannonsToCkb(split.invoice.toString()), buyer);
+    return _InvoiceQuote(
+      split.invoice,
+      shannonsToCkb(split.invoice.toString()),
+      buyer,
+    );
   }
 
   Future<void> _submit(TwineOrder order) async {
@@ -242,10 +261,17 @@ class _TakePageState extends State<TakePage> {
       return;
     }
     final quote = _quote(order);
+    final capacityWarning = takeCapacityWarning(
+      widget.hubCapacity,
+      quote?.invoiceShannons,
+    );
     const roleLine = 'You pay by mobile transfer after the seller locks.';
-    final confirmBody = quote == null
+    final baseBody = quote == null
         ? roleLine
         : '$roleLine Create the Fiber invoice for exactly ${quote.invoiceCkb} CKB.';
+    final confirmBody = capacityWarning == null
+        ? baseBody
+        : '$baseBody\n\n$capacityWarning';
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) {

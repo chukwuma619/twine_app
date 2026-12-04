@@ -20,6 +20,7 @@ class SignedInPage extends StatelessWidget {
     this.fiberNode,
     this.fiberAddresses = const [],
     this.coordinator,
+    this.hubCapacity,
     this.relayError,
     this.error,
   });
@@ -35,6 +36,7 @@ class SignedInPage extends StatelessWidget {
   final String? fiberNode;
   final List<String> fiberAddresses;
   final int? coordinator;
+  final HubCapacity? hubCapacity;
   final String? relayError;
   final String? error;
 
@@ -99,6 +101,10 @@ class SignedInPage extends StatelessWidget {
               if (coordinatorFeeNotice(coordinator) != null) ...[
                 const SizedBox(height: 8),
                 Text(coordinatorFeeNotice(coordinator)!),
+              ],
+              if (hubCapacitySummary(hubCapacity) != null) ...[
+                const SizedBox(height: 8),
+                Text(hubCapacitySummary(hubCapacity)!),
               ],
               const SizedBox(height: 8),
               SelectableText(fiberNode!),

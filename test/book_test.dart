@@ -649,10 +649,57 @@ void main() {
     );
     expect(book.trade('trade-1')?.paymentMethod, 'Bank transfer');
     expect(book.trade('trade-1')?.coordinator, 1);
-    expect(
-      TwineBook.fromJson(book.toJson())?.trade('trade-1')?.coordinator,
-      1,
+    expect(TwineBook.fromJson(book.toJson())?.trade('trade-1')?.coordinator, 1);
+  });
+
+  test('chunked trades replies merge and terminal snapshots omit invoices', () {
+    final book = TwineBook();
+    book.applyReply(
+      const TwineEnvelope(
+        action: 'trades',
+        payload: {
+          'trades': [
+            {
+              'trade_id': 'trade-open',
+              'order_id': 'order-1',
+              'state': 'waiting-hold',
+              'seller_nostr': 'seller',
+              'buyer_nostr': 'buyer',
+              'fiat_amount': '1000',
+              'fiat_currency': 'USD',
+              'amount_shannons': '10000000000',
+              'hold_invoice': 'fibt1hold',
+              'payout_invoice': 'fibt1pay',
+            },
+          ],
+        },
+      ),
+      DateTime.utc(2026, 12, 4, 1),
     );
+    book.applyReply(
+      const TwineEnvelope(
+        action: 'trades',
+        payload: {
+          'trades': [
+            {
+              'trade_id': 'trade-settled',
+              'order_id': 'order-2',
+              'state': 'settled',
+              'seller_nostr': 'seller',
+              'buyer_nostr': 'buyer',
+              'fiat_amount': '2000',
+              'fiat_currency': 'USD',
+              'amount_shannons': '20000000000',
+            },
+          ],
+        },
+      ),
+      DateTime.utc(2026, 12, 4, 2),
+    );
+    expect(book.trades.length, 2);
+    expect(book.trade('trade-open')?.holdInvoice, 'fibt1hold');
+    expect(book.trade('trade-settled')?.phase, TradePhase.settled);
+    expect(book.trade('trade-settled')?.holdInvoice, isNull);
   });
 }
 

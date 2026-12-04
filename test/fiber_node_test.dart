@@ -63,13 +63,66 @@ void main() {
       'This hub collects 10% on a completed trade, split between the buyer and the seller. The buyer invoices the trade minus their half. The seller locks their half on the hold. A trade that does not pay the buyer returns both.',
     );
     expect(
-      FiberAnnouncement.fromContent('{"pubkey":"02abc","coordinator":11}')
-          ?.coordinator,
+      FiberAnnouncement.fromContent(
+        '{"pubkey":"02abc","coordinator":11}',
+      )?.coordinator,
       isNull,
     );
     expect(
-      FiberAnnouncement.fromContent('{"pubkey":"02abc","coordinator":100}')
-          ?.coordinator,
+      FiberAnnouncement.fromContent(
+        '{"pubkey":"02abc","coordinator":100}',
+      )?.coordinator,
+      isNull,
+    );
+  });
+
+  test('a fiber node announcement parses hub capacity', () {
+    final without = FiberAnnouncement.fromContent('{"pubkey":"02abc"}');
+    expect(without?.capacity, isNull);
+    expect(hubCapacitySummary(without?.capacity), isNull);
+
+    final valid = FiberAnnouncement.fromContent(
+      '{"pubkey":"02abc","capacity":{"max_outbound_shannons":"50000000000","total_outbound_shannons":"75000000000","max_inbound_shannons":"20000000000","total_inbound_shannons":"30000000000","open_channels":2}}',
+    );
+    expect(
+      valid?.capacity,
+      HubCapacity(
+        maxOutboundShannons: BigInt.from(50000000000),
+        totalOutboundShannons: BigInt.from(75000000000),
+        maxInboundShannons: BigInt.from(20000000000),
+        totalInboundShannons: BigInt.from(30000000000),
+        openChannels: 2,
+      ),
+    );
+    expect(
+      hubCapacitySummary(valid?.capacity),
+      'Hub capacity: up to 500 CKB per payout (750 CKB total outbound across 2 channels).',
+    );
+    expect(
+      takeCapacityWarning(valid?.capacity, BigInt.from(50000000000)),
+      isNull,
+    );
+    expect(
+      takeCapacityWarning(valid?.capacity, BigInt.from(60000000000)),
+      'This payout (600 CKB) exceeds the hub\'s largest outbound channel (500 CKB). It may wait in awaiting-route until the hub has enough liquidity.',
+    );
+
+    final empty = FiberAnnouncement.fromContent(
+      '{"pubkey":"02abc","capacity":{"max_outbound_shannons":"0","total_outbound_shannons":"0","max_inbound_shannons":"0","total_inbound_shannons":"0","open_channels":0}}',
+    );
+    expect(
+      hubCapacitySummary(empty?.capacity),
+      'This hub has no open CKB channels right now.',
+    );
+    expect(
+      takeCapacityWarning(empty?.capacity, null),
+      'This hub reports no outbound CKB capacity right now. Taking may wait in awaiting-route until the hub adds liquidity.',
+    );
+
+    expect(
+      FiberAnnouncement.fromContent(
+        '{"pubkey":"02abc","capacity":{"max_outbound_shannons":"-1","total_outbound_shannons":"0","max_inbound_shannons":"0","total_inbound_shannons":"0","open_channels":1}}',
+      )?.capacity,
       isNull,
     );
   });

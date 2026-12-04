@@ -10,17 +10,20 @@ class FiberConnectGuide extends StatelessWidget {
     this.fiberNode,
     this.fiberAddresses = const [],
     this.coordinator,
+    this.hubCapacity,
   });
 
   final String? fiberNode;
   final List<String> fiberAddresses;
   final int? coordinator;
+  final HubCapacity? hubCapacity;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final pubkey = fiberNode;
     final fee = coordinatorFeeNotice(coordinator);
+    final capacity = hubCapacitySummary(hubCapacity);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -33,6 +36,7 @@ class FiberConnectGuide extends StatelessWidget {
         const SizedBox(height: 12),
         Text('Desk Fiber node', style: theme.textTheme.titleSmall),
         if (fee != null) ...[const SizedBox(height: 8), Text(fee)],
+        if (capacity != null) ...[const SizedBox(height: 8), Text(capacity)],
         const SizedBox(height: 8),
         Text(deskNodeSummary()),
         const SizedBox(height: 8),

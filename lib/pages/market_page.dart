@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:twine_app/ui/twine_logo.dart';
 
 import '../market/role.dart';
+import '../nostr/fiber_node.dart';
 import '../nostr/order.dart';
 import '../session/market.dart';
 import '../ui/notice_bar.dart';
@@ -23,6 +24,7 @@ class MarketPage extends StatefulWidget {
     this.fiberNode,
     this.fiberAddresses = const [],
     this.coordinator,
+    this.hubCapacity,
     this.solverAvailable,
     this.connecting = false,
     this.linked = false,
@@ -39,6 +41,7 @@ class MarketPage extends StatefulWidget {
   final String? fiberNode;
   final List<String> fiberAddresses;
   final int? coordinator;
+  final HubCapacity? hubCapacity;
   final bool? solverAvailable;
   final bool connecting;
   final bool linked;
@@ -127,6 +130,7 @@ class _MarketPageState extends State<MarketPage> {
                     fiberNode: widget.fiberNode,
                     fiberAddresses: widget.fiberAddresses,
                     coordinator: widget.coordinator,
+                    hubCapacity: widget.hubCapacity,
                   ),
                 ),
                 actions: [
@@ -261,6 +265,7 @@ class _MarketPageState extends State<MarketPage> {
                               showCanceled: _showCanceled,
                               solverAvailable: widget.solverAvailable,
                               coordinator: widget.coordinator,
+                              hubCapacity: widget.hubCapacity,
                               onRefresh: widget.onRefresh,
                             )
                           : TradeList(
@@ -377,6 +382,7 @@ class _Posts extends StatelessWidget {
     required this.showCanceled,
     this.solverAvailable,
     this.coordinator,
+    this.hubCapacity,
     this.onRefresh,
   });
 
@@ -384,6 +390,7 @@ class _Posts extends StatelessWidget {
   final bool showCanceled;
   final bool? solverAvailable;
   final int? coordinator;
+  final HubCapacity? hubCapacity;
   final Future<void> Function()? onRefresh;
 
   @override
@@ -416,6 +423,7 @@ class _Posts extends StatelessWidget {
             order: orders[index],
             solverAvailable: solverAvailable,
             coordinator: coordinator,
+            hubCapacity: hubCapacity,
           );
         },
       );
@@ -431,12 +439,14 @@ class _PostCard extends StatelessWidget {
     required this.order,
     this.solverAvailable,
     this.coordinator,
+    this.hubCapacity,
   });
 
   final TwineMarket market;
   final TwineOrder order;
   final bool? solverAvailable;
   final int? coordinator;
+  final HubCapacity? hubCapacity;
 
   @override
   Widget build(BuildContext context) {
@@ -575,6 +585,7 @@ class _PostCard extends StatelessWidget {
           market: market,
           orderId: order.orderId,
           coordinator: coordinator,
+          hubCapacity: hubCapacity,
         ),
       ),
     );
